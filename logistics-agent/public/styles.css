@@ -1,0 +1,194 @@
+:root { --ink: #172522; --muted: #66736f; --paper: #f4f5f1; --panel: #ffffff; --line: #dfe5df; --green: #123c36; --green-2: #1d5a50; --mint: #dcebe4; --gold: #b7862e; --gold-soft: #f4ead5; --red: #a13e36; --red-soft: #f8e7e3; --shadow: 0 12px 36px rgba(22, 48, 42, .07); } /* 定义自然克制的物流工作台色彩、间距和阴影变量。 */
+* { box-sizing: border-box; } /* 统一盒模型以避免宽高计算受内边距影响。 */
+html { min-width: 320px; background: var(--paper); } /* 设置最小支持宽度和全局背景色。 */
+body { margin: 0; color: var(--ink); background: var(--paper); font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; font-size: 14px; line-height: 1.6; } /* 使用系统中文字体并设置清晰的基础排版。 */
+button, input, select, textarea { font: inherit; } /* 让表单控件继承统一字体和字号。 */
+button { cursor: pointer; } /* 为可点击按钮显示明确指针。 */
+button:disabled { cursor: not-allowed; opacity: .48; } /* 用视觉状态明确禁用操作。 */
+input, select, textarea { width: 100%; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; outline: none; transition: border-color .2s, box-shadow .2s; } /* 统一输入控件边框、圆角和焦点过渡。 */
+input, select { min-height: 42px; padding: 8px 12px; } /* 为单行输入控件设置充足点击区域。 */
+textarea { padding: 11px 12px; resize: vertical; } /* 允许用户垂直调整多行输入框高度。 */
+input:focus, select:focus, textarea:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px rgba(29, 90, 80, .11); } /* 提供清晰的键盘焦点状态。 */
+label { color: var(--muted); font-size: 12px; font-weight: 600; } /* 统一表单标签的颜色与字重。 */
+h1, h2, h3, p { margin-top: 0; } /* 清除标题和段落不必要的顶部外边距。 */
+h1 { margin-bottom: 10px; font-size: clamp(26px, 3vw, 38px); line-height: 1.2; letter-spacing: -.8px; } /* 设置自适应主标题以强化页面层次。 */
+h2 { margin-bottom: 12px; font-size: 19px; line-height: 1.35; } /* 设置面板标题字号和行高。 */
+h3 { margin-bottom: 12px; font-size: 16px; } /* 设置分区标题字号。 */
+.hidden { display: none !important; } /* 提供跨组件统一隐藏工具类。 */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; } /* 为读屏软件保留视觉上隐藏的标签。 */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 12px 28px; color: #fff; background: var(--green); border-bottom: 1px solid rgba(255, 255, 255, .12); } /* 固定顶部品牌栏并保证其位于内容之上。 */
+.brand { display: flex; align-items: center; gap: 12px; } /* 排列品牌徽标与品牌文字。 */
+.brand-mark { display: grid; place-items: center; width: 42px; height: 42px; color: var(--green); background: #d6c28c; border-radius: 12px; font-size: 21px; font-weight: 800; } /* 创建不依赖图片的远川文字徽标。 */
+.brand strong, .brand span { display: block; } /* 让品牌主副标题分行显示。 */
+.brand strong { font-size: 17px; letter-spacing: 1px; } /* 强化企业名称的视觉识别。 */
+.brand span { color: rgba(255, 255, 255, .66); font-size: 11px; } /* 弱化品牌副标题以突出企业名称。 */
+.topbar-actions { display: flex; align-items: center; gap: 16px; } /* 排列接口状态和角色选择器。 */
+.role-picker { display: flex; align-items: center; gap: 9px; color: rgba(255, 255, 255, .7); } /* 横向排列角色标签与下拉框。 */
+.role-picker select { width: 190px; min-height: 38px; color: #fff; background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .2); } /* 设置角色选择器的深色顶栏样式。 */
+.role-picker option { color: var(--ink); background: #fff; } /* 确保下拉选项在操作系统中保持可读。 */
+.status-pill { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; } /* 定义通用状态徽标外观。 */
+.status-pill::before { width: 6px; height: 6px; background: currentColor; border-radius: 50%; content: ""; } /* 使用圆点强化状态识别而不依赖表情符号。 */
+.status-pill.online { color: #b9e2cd; background: rgba(130, 204, 164, .12); } /* 在线状态使用柔和绿色。 */
+.status-pill.offline { color: #ffd0c7; background: rgba(220, 110, 90, .15); } /* 离线状态使用警示红色。 */
+.status-pill.neutral { color: inherit; background: rgba(120, 130, 125, .12); } /* 未知状态使用中性色。 */
+.app-shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: calc(100vh - 72px); } /* 创建固定侧栏与自适应主内容布局。 */
+.sidebar { position: sticky; top: 72px; align-self: start; display: flex; flex-direction: column; height: calc(100vh - 72px); padding: 24px 16px; background: #eef0eb; border-right: 1px solid var(--line); } /* 固定侧边导航并划分试点说明和边界区域。 */
+.pilot-card { padding: 16px; background: var(--gold-soft); border: 1px solid #e7d8b8; border-radius: 14px; } /* 使用暖色卡片突出试点边界。 */
+.pilot-card p { margin: 8px 0 0; color: #69552d; font-size: 12px; line-height: 1.8; } /* 设置试点说明文字以提高可读性。 */
+.eyebrow { display: block; color: var(--green-2); font-size: 10px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; } /* 定义用于业务标签的小号大写字距文本。 */
+.main-nav { display: grid; gap: 6px; margin-top: 24px; } /* 纵向排列主导航按钮。 */
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 13px; color: #53625d; background: transparent; border: 0; border-radius: 10px; text-align: left; } /* 设置导航按钮默认外观和对齐方式。 */
+.nav-item span { color: #97a29d; font-family: ui-monospace, monospace; font-size: 10px; } /* 使用等宽字体显示导航序号。 */
+.nav-item:hover { background: rgba(18, 60, 54, .05); } /* 提供轻微悬停反馈。 */
+.nav-item.active { color: #fff; background: var(--green); box-shadow: 0 6px 16px rgba(18, 60, 54, .15); } /* 使用深绿色突出当前视图。 */
+.nav-item.active span { color: #c8d9d2; } /* 提高激活导航序号的可读性。 */
+.boundary-list { display: grid; gap: 8px; margin-top: auto; padding: 16px 12px 4px; color: var(--muted); border-top: 1px solid var(--line); font-size: 11px; } /* 将能力边界固定在侧栏底部。 */
+.boundary-list strong { margin-bottom: 3px; color: var(--ink); font-size: 12px; } /* 强调能力边界标题。 */
+.boundary-list span::before { margin-right: 7px; color: var(--gold); content: "—"; } /* 使用短横线标记每项能力边界。 */
+.main-content { min-width: 0; padding: 32px; } /* 设置主内容内边距并防止网格溢出。 */
+.view { display: none; max-width: 1500px; margin: 0 auto; } /* 默认隐藏所有视图并限制超宽屏内容宽度。 */
+.view.active { display: block; animation: rise .25s ease-out; } /* 显示当前视图并添加轻微进入动画。 */
+@keyframes rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } } /* 定义视图切换时的透明度与位移动画。 */
+.page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 26px; } /* 排列页面标题和右侧操作按钮。 */
+.page-heading p { max-width: 780px; margin-bottom: 0; color: var(--muted); } /* 限制页面说明宽度以保持阅读舒适。 */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); } /* 定义通用白色内容面板。 */
+.button { min-height: 40px; padding: 9px 16px; border: 1px solid transparent; border-radius: 10px; font-size: 12px; font-weight: 700; transition: transform .15s, background .15s; } /* 定义通用按钮尺寸、边框和交互过渡。 */
+.button:hover:not(:disabled) { transform: translateY(-1px); } /* 为可用按钮提供轻微悬停反馈。 */
+.button.primary { color: #fff; background: var(--green); } /* 主要操作使用深绿色实心按钮。 */
+.button.primary:hover:not(:disabled) { background: var(--green-2); } /* 主要按钮悬停时适度提亮。 */
+.button.secondary { color: var(--green); background: #fff; border-color: #bfcac4; } /* 次要操作使用描边按钮。 */
+.button.danger { color: #fff; background: var(--red); } /* 人工接管等高风险确认使用警示色。 */
+.icon-button { width: 34px; height: 34px; color: var(--muted); background: transparent; border: 0; border-radius: 8px; font-size: 24px; line-height: 1; } /* 定义对话框关闭按钮。 */
+.agent-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; } /* 创建智能体对话与工具说明双栏布局。 */
+.agent-chat-panel { display: flex; flex-direction: column; min-height: 610px; overflow: hidden; } /* 将对话面板设置为纵向弹性容器。 */
+.agent-chat-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); } /* 排列智能体身份与运行模式。 */
+.agent-identity { display: flex; align-items: center; gap: 11px; } /* 排列智能体文字徽标和身份说明。 */
+.agent-mark { display: grid; place-items: center; width: 38px; height: 38px; color: #fff; background: var(--green); border-radius: 11px; font-size: 12px; font-weight: 800; } /* 创建智能体文字标识。 */
+.agent-identity strong, .agent-identity span { display: block; } /* 分行显示智能体名称与职责。 */
+.agent-identity span { color: var(--muted); font-size: 11px; } /* 弱化智能体职责说明。 */
+.agent-chat-header .status-pill { color: var(--green-2); background: var(--mint); } /* 使用浅绿色显示实际运行模式。 */
+.chat-messages { flex: 1; max-height: 500px; padding: 22px; overflow-y: auto; background: #fafbf8; } /* 创建可滚动消息区域并限制首屏高度。 */
+.message { width: fit-content; max-width: 88%; margin-bottom: 16px; padding: 13px 15px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; } /* 定义对话消息宽度、间距与换行行为。 */
+.message p { margin-bottom: 6px; } /* 设置消息段落间距。 */
+.message p:last-child { margin-bottom: 0; } /* 移除末段多余间距。 */
+.assistant-message { color: var(--ink); background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; } /* 助手消息使用白色左侧卡片。 */
+.user-message { margin-left: auto; color: #fff; background: var(--green); border-bottom-right-radius: 4px; } /* 用户消息使用深绿色右侧卡片。 */
+.message-citation { display: block; margin-top: 8px; color: var(--muted); font-size: 10px; } /* 以较小字号显示工具与运单引用。 */
+.user-message .message-citation { color: rgba(255, 255, 255, .65); } /* 提高用户消息引用的对比度。 */
+.message.error-message { color: var(--red); background: var(--red-soft); border-color: #edccc5; } /* 业务错误消息使用浅红警示背景。 */
+.typing-dots { letter-spacing: 3px; } /* 为等待响应状态增加视觉区分。 */
+.quick-prompts { display: flex; gap: 8px; padding: 12px 18px 0; overflow-x: auto; } /* 横向排列快捷任务并允许小屏滚动。 */
+.quick-prompts button { flex: 0 0 auto; padding: 6px 10px; color: var(--green-2); background: var(--mint); border: 0; border-radius: 999px; font-size: 11px; } /* 将快捷任务显示为紧凑胶囊按钮。 */
+.agent-input-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; padding: 14px 18px 18px; } /* 排列任务输入框和发送按钮。 */
+.agent-input-form textarea { max-height: 130px; } /* 限制输入框高度避免挤压消息区。 */
+.agent-input-form .button { min-height: 62px; } /* 让发送按钮与两行输入框视觉对齐。 */
+.agent-guide { padding: 22px; } /* 设置工具说明面板内边距。 */
+.tool-list { display: grid; gap: 18px; margin: 20px 0; padding-left: 20px; } /* 设置工具清单间距和序号缩进。 */
+.tool-list li { padding-left: 4px; color: var(--green-2); } /* 使用绿色序号增强工具清单识别。 */
+.tool-list strong, .tool-list span { display: block; } /* 分行显示工具名称和说明。 */
+.tool-list strong { color: var(--ink); font-size: 13px; } /* 强调工具名称。 */
+.tool-list span { margin-top: 3px; color: var(--muted); font-size: 11px; } /* 弱化工具说明文字。 */
+.note-box { padding: 13px 15px; color: #65532f; background: var(--gold-soft); border-left: 3px solid var(--gold); border-radius: 8px; font-size: 12px; } /* 定义用于口径与边界说明的提示框。 */
+.workspace-grid { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 20px; align-items: start; } /* 创建运单列表和详情双栏工作台。 */
+.shipment-panel { position: sticky; top: 96px; padding: 18px 12px 12px; } /* 固定运单列表面板以便长详情滚动时切换。 */
+.panel-header { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; } /* 排列面板标题和数量徽标。 */
+.panel-header h2 { margin-bottom: 10px; } /* 设置面板标题底部间距。 */
+.count-badge { display: grid; place-items: center; min-width: 25px; height: 25px; color: var(--green); background: var(--mint); border-radius: 8px; font-size: 11px; font-weight: 800; } /* 定义授权运单数量徽标。 */
+.search-box { display: block; margin: 4px 3px 12px; } /* 设置搜索框外边距。 */
+.search-box input { background: #f7f8f5; } /* 使用浅灰背景区分搜索输入。 */
+.shipment-list { display: grid; gap: 7px; max-height: calc(100vh - 310px); overflow-y: auto; } /* 让长运单列表在面板内部滚动。 */
+.shipment-item { width: 100%; padding: 13px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 11px; text-align: left; } /* 定义运单列表按钮默认外观。 */
+.shipment-item:hover { background: #f4f7f3; } /* 提供运单悬停反馈。 */
+.shipment-item.active { background: #edf4ef; border-color: #bdd2c6; } /* 突出当前选中运单。 */
+.shipment-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* 排列运单号和状态。 */
+.shipment-item strong { font-family: ui-monospace, monospace; font-size: 12px; } /* 使用等宽字体提高运单号识别。 */
+.shipment-item p { margin: 5px 0 2px; color: var(--muted); font-size: 11px; } /* 设置客户和路线说明文字。 */
+.shipment-item small { color: #8a9590; font-size: 10px; } /* 弱化运单更新时间。 */
+.mini-status { padding: 2px 7px; color: var(--green-2); background: var(--mint); border-radius: 999px; font-size: 9px; white-space: nowrap; } /* 定义列表中的紧凑状态徽标。 */
+.mini-status.warning { color: var(--red); background: var(--red-soft); } /* 待刷新和人工接管使用警示状态。 */
+.panel-footnote { margin: 13px 5px 2px; color: #8a9590; font-size: 10px; line-height: 1.6; } /* 设置合成数据脚注样式。 */
+.detail-panel { min-height: 620px; padding: 24px; } /* 设置详情面板最小高度和内边距。 */
+.empty-state { display: grid; place-items: center; min-height: 560px; align-content: center; color: var(--muted); text-align: center; } /* 居中显示未选运单的空状态。 */
+.empty-mark { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 18px; color: var(--green); background: var(--mint); border-radius: 18px; font-weight: 800; } /* 创建空状态文字标识。 */
+.empty-state h2 { color: var(--ink); } /* 保持空状态标题清晰。 */
+.detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; } /* 排列运单标题和异常登记按钮。 */
+.detail-heading h2 { margin: 3px 0 8px; font-family: ui-monospace, monospace; font-size: 24px; } /* 使用等宽字体突出详情运单号。 */
+.badge-row { display: flex; flex-wrap: wrap; gap: 6px; } /* 排列运单状态徽标并允许折行。 */
+.badge { display: inline-flex; padding: 3px 8px; color: var(--green-2); background: var(--mint); border-radius: 999px; font-size: 10px; font-weight: 700; } /* 定义通用详情状态徽标。 */
+.badge.warning { color: #8b5c16; background: var(--gold-soft); } /* 待刷新使用暖色警示。 */
+.badge.danger { color: var(--red); background: var(--red-soft); } /* 人工接管使用红色警示。 */
+.shipment-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 22px 0; padding: 17px; background: #f7f8f5; border-radius: 12px; } /* 以四列网格展示运单核心字段。 */
+.shipment-meta div { min-width: 0; } /* 允许长字段在网格内收缩。 */
+.shipment-meta dt { color: var(--muted); font-size: 10px; } /* 弱化字段名称。 */
+.shipment-meta dd { margin: 3px 0 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } /* 防止长字段破坏网格布局。 */
+.alert-banner { margin-bottom: 18px; padding: 12px 14px; color: var(--red); background: var(--red-soft); border-left: 3px solid var(--red); border-radius: 8px; font-size: 12px; } /* 定义人工接管警示条。 */
+.detail-tabs { display: flex; gap: 22px; margin-top: 6px; border-bottom: 1px solid var(--line); } /* 横向排列详情标签页。 */
+.detail-tab { position: relative; padding: 10px 1px; color: var(--muted); background: transparent; border: 0; } /* 设置详情标签默认样式。 */
+.detail-tab.active { color: var(--green); font-weight: 800; } /* 突出当前详情标签。 */
+.detail-tab.active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--green); content: ""; } /* 使用下划线标记当前标签。 */
+.detail-tab-panel { display: none; padding-top: 20px; } /* 默认隐藏详情分区。 */
+.detail-tab-panel.active { display: block; } /* 显示当前详情分区。 */
+.section-title { color: var(--muted); font-size: 12px; } /* 设置时间线小标题。 */
+.timeline { position: relative; margin-left: 7px; padding-left: 24px; } /* 为时间线节点和连接线预留空间。 */
+.timeline::before { position: absolute; top: 8px; bottom: 8px; left: 5px; width: 1px; background: #ced9d2; content: ""; } /* 绘制纵向时间线连接线。 */
+.timeline-item { position: relative; padding: 0 0 20px; } /* 设置单个时间线事件间距。 */
+.timeline-item::before { position: absolute; top: 7px; left: -24px; width: 9px; height: 9px; background: #fff; border: 2px solid var(--green-2); border-radius: 50%; content: ""; } /* 绘制时间线事件节点。 */
+.timeline-item.risk::before { border-color: var(--red); } /* 风险事件使用红色节点。 */
+.timeline-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } /* 排列事件类型和发生时间。 */
+.timeline-top strong { font-size: 13px; } /* 强调事件类型。 */
+.timeline-top time { color: var(--muted); font-size: 10px; } /* 弱化事件时间。 */
+.timeline-item p { margin: 5px 0; font-size: 12px; } /* 设置事件原始描述排版。 */
+.event-evidence { color: var(--muted); font-size: 10px; } /* 设置事件来源、版本和置信度样式。 */
+.action-card { margin-bottom: 16px; padding: 18px; background: #fafbf8; border: 1px solid var(--line); border-radius: 13px; } /* 定义回复、分派和接管操作卡片。 */
+.action-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; } /* 排列操作卡片标题和按钮。 */
+.action-card-heading h3 { margin: 3px 0 0; } /* 设置操作卡片标题间距。 */
+.action-card > label, .form-grid > label { display: block; margin-bottom: 5px; } /* 设置表单标签外边距。 */
+.action-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; } /* 排列操作提示和确认按钮。 */
+.action-footer span { color: var(--muted); font-size: 10px; } /* 弱化操作边界提示。 */
+.form-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px 12px; align-items: center; } /* 使用标签与控件双列网格布局表单。 */
+.form-grid > label { margin: 0; } /* 清除网格内标签多余外边距。 */
+.full-width { grid-column: 1 / -1; } /* 让指定表单项跨越全部网格列。 */
+.checkbox-label { display: flex; align-items: center; gap: 8px; } /* 横向排列复选框和说明。 */
+.checkbox-label input { width: 16px; min-height: 16px; margin: 0; } /* 覆盖复选框默认宽度以适应标签。 */
+.risk-card { background: #fdf8f6; border-color: #eed8d2; } /* 使用浅暖色区分人工接管卡片。 */
+.confirmation-history { display: grid; gap: 10px; } /* 纵向排列已确认记录。 */
+.history-item { padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 9px; font-size: 11px; } /* 定义单条已确认记录卡片。 */
+.history-item strong { display: block; margin-bottom: 4px; color: var(--green-2); } /* 强调已确认记录类型和签核人。 */
+.history-item p { margin-bottom: 4px; white-space: pre-wrap; word-break: break-word; } /* 保留人工回复文本换行。 */
+.history-item small { color: var(--muted); } /* 弱化历史版本与时间。 */
+.metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-bottom: 20px; } /* 创建三列指标卡片布局。 */
+.metric-card { position: relative; min-height: 190px; padding: 24px; overflow: hidden; color: #fff; background: var(--green); border-radius: 16px; box-shadow: var(--shadow); } /* 定义指标卡片基础外观。 */
+.metric-card::after { position: absolute; right: -35px; bottom: -55px; width: 150px; height: 150px; background: rgba(255, 255, 255, .06); border-radius: 50%; content: ""; } /* 使用纯 CSS 圆形增加 subtle 视觉层次。 */
+.metric-card.gold { color: var(--ink); background: #dfca95; } /* 回执指标使用暖金色以区别于到货指标。 */
+.metric-card.plain { color: var(--ink); background: #fff; border: 1px solid var(--line); } /* 样本指标使用白色中性卡片。 */
+.metric-card .eyebrow { color: inherit; opacity: .7; } /* 让指标小标签继承卡片颜色。 */
+.metric-card > strong { display: block; margin: 18px 0 6px; font-size: 50px; line-height: 1; letter-spacing: -2px; } /* 放大指标数值以形成视觉焦点。 */
+.metric-card p { margin: 0; opacity: .75; font-size: 12px; } /* 设置指标分子分母说明。 */
+.methodology-card { padding: 24px; } /* 设置口径说明面板内边距。 */
+.methodology-list { display: grid; gap: 0; margin: 0 0 20px; padding: 0; list-style: none; } /* 移除默认列表样式并设置口径项布局。 */
+.methodology-list li { display: grid; grid-template-columns: 180px 1fr; gap: 20px; padding: 14px 0; border-top: 1px solid var(--line); } /* 使用双列网格展示口径名称与说明。 */
+.methodology-list strong { font-size: 12px; } /* 强调口径名称。 */
+.methodology-list span { color: var(--muted); font-size: 12px; } /* 弱化口径说明。 */
+.audit-panel { padding: 22px; } /* 设置审计面板内边距。 */
+.audit-filter { display: grid; grid-template-columns: 120px minmax(200px, 360px); gap: 12px; align-items: center; margin-bottom: 20px; } /* 排列审计运单选择器。 */
+.audit-list { display: grid; gap: 12px; } /* 纵向排列审计记录。 */
+.audit-item { display: grid; grid-template-columns: 150px 1fr; gap: 18px; padding: 16px; background: #fafbf8; border: 1px solid var(--line); border-radius: 11px; } /* 使用双列布局展示审计元信息和内容。 */
+.audit-meta { color: var(--muted); font-size: 11px; } /* 设置审计角色、时间和版本样式。 */
+.audit-meta strong { display: block; color: var(--ink); font-size: 13px; } /* 强调审计操作名称。 */
+.audit-body { font-size: 12px; } /* 设置审计建议和修正内容字号。 */
+.audit-body p { margin-bottom: 7px; white-space: pre-wrap; word-break: break-word; } /* 保留审计内容换行并防止溢出。 */
+.audit-body p:last-child { margin-bottom: 0; } /* 移除末段多余间距。 */
+.modal { width: min(680px, calc(100% - 28px)); max-height: calc(100vh - 40px); padding: 24px; overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .2); } /* 定义异常登记对话框尺寸和滚动行为。 */
+.modal::backdrop { background: rgba(13, 32, 28, .58); backdrop-filter: blur(3px); } /* 使用深色半透明背景突出模态对话框。 */
+.modal-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; } /* 排列对话框标题和关闭按钮。 */
+.modal-heading h2 { margin: 3px 0 0; } /* 设置对话框标题间距。 */
+.modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); } /* 排列异常登记说明和保存按钮。 */
+.modal-footer span { max-width: 410px; color: var(--muted); font-size: 11px; } /* 设置对话框边界说明样式。 */
+.toast { position: fixed; right: 24px; bottom: 24px; z-index: 100; max-width: min(430px, calc(100% - 32px)); padding: 12px 17px; color: #fff; background: var(--green); border-radius: 11px; box-shadow: 0 12px 40px rgba(0, 0, 0, .2); opacity: 0; pointer-events: none; transform: translateY(12px); transition: opacity .2s, transform .2s; } /* 定义全局成功和错误消息提示。 */
+.toast.show { opacity: 1; transform: translateY(0); } /* 显示消息提示并执行上浮动画。 */
+.toast.error { background: var(--red); } /* 错误消息使用警示色背景。 */
+.footer { padding: 18px 28px; color: var(--muted); border-top: 1px solid var(--line); font-size: 10px; text-align: center; } /* 设置全局合成演示页脚。 */
+@media (max-width: 1180px) { .workspace-grid { grid-template-columns: 270px minmax(0, 1fr); } .agent-layout { grid-template-columns: minmax(0, 1fr) 260px; } .shipment-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* 在中等屏幕缩窄侧栏并调整运单字段列数。 */
+@media (max-width: 920px) { .app-shell { grid-template-columns: 76px minmax(0, 1fr); } .sidebar { padding: 18px 10px; } .pilot-card, .boundary-list { display: none; } .nav-item { justify-content: center; padding: 12px 6px; font-size: 0; } .nav-item span { font-size: 12px; } .main-content { padding: 24px 20px; } .workspace-grid, .agent-layout { grid-template-columns: 1fr; } .shipment-panel { position: static; } .shipment-list { max-height: 300px; } .agent-guide { display: none; } .metric-grid { grid-template-columns: 1fr 1fr; } .metric-card.plain { grid-column: 1 / -1; } } /* 在平板屏幕折叠侧栏并将主要双栏改为单栏。 */
+@media (max-width: 640px) { .topbar { position: static; align-items: flex-start; padding: 12px 16px; } .brand span, .role-picker > span, #system-status { display: none; } .role-picker select { width: 150px; } .app-shell { display: block; min-height: 0; } .sidebar { position: static; width: 100%; height: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); } .main-nav { display: flex; gap: 5px; margin: 0; overflow-x: auto; } .nav-item { flex: 1 0 auto; width: auto; padding: 8px 11px; font-size: 11px; } .nav-item span { display: none; } .main-content { padding: 20px 14px; } .page-heading { align-items: flex-start; margin-bottom: 20px; } .page-heading h1 { font-size: 26px; } .page-heading .button { flex: 0 0 auto; } .agent-chat-panel { min-height: 570px; } .agent-chat-header, .chat-messages { padding: 15px; } .agent-chat-header .status-pill { max-width: 130px; white-space: normal; } .message { max-width: 96%; } .quick-prompts { padding-right: 12px; padding-left: 12px; } .agent-input-form { grid-template-columns: 1fr; padding: 12px; } .agent-input-form .button { min-height: 42px; } .detail-panel { padding: 17px; } .detail-heading { flex-direction: column; } .shipment-meta { grid-template-columns: 1fr 1fr; gap: 12px; padding: 13px; } .form-grid { grid-template-columns: 1fr; } .form-grid > label { margin-bottom: -5px; } .full-width { grid-column: auto; } .action-footer, .modal-footer { align-items: flex-start; flex-direction: column; } .action-footer .button, .modal-footer .button { width: 100%; } .metric-grid { grid-template-columns: 1fr; } .metric-card.plain { grid-column: auto; } .methodology-list li { grid-template-columns: 1fr; gap: 4px; } .audit-filter, .audit-item { grid-template-columns: 1fr; } .modal { padding: 18px; } .toast { right: 16px; bottom: 16px; } } /* 在手机屏幕优化顶栏、导航、表单、对话和指标布局。 */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; } } /* 尊重系统减少动态效果设置以提升可访问性。 */

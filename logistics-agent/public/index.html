@@ -1,0 +1,520 @@
+<!-- 声明 HTML5 文档类型以确保浏览器使用标准渲染模式。 -->
+<!doctype html>
+<!-- 设置页面语言为简体中文并启用响应式视口。 -->
+<html lang="zh-CN">
+<!-- 定义文档头部元信息。 -->
+<head>
+  <!-- 使用 UTF-8 编码正确显示中文内容。 -->
+  <meta charset="UTF-8">
+  <!-- 让页面在桌面和移动设备上按实际宽度布局。 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 声明合成演示主题色，便于浏览器适配界面颜色。 -->
+  <meta name="theme-color" content="#123c36">
+  <!-- 显示产品名称和业务定位。 -->
+  <title>远川物流 · 查单与异常响应智能体</title>
+  <!-- 加载本地样式表，页面不依赖外部静态资源。 -->
+  <link rel="stylesheet" href="/styles.css">
+<!-- 结束文档头部。 -->
+</head>
+<!-- 定义应用页面主体。 -->
+<body>
+  <!-- 顶部栏承载品牌、角色切换和接口状态。 -->
+  <header class="topbar">
+    <!-- 品牌区展示系统名称与试点边界。 -->
+    <div class="brand">
+      <!-- 使用文字标识作为不依赖图片的应用徽标。 -->
+      <div class="brand-mark" aria-hidden="true">远</div>
+      <!-- 品牌文字区保持标题和说明的层级。 -->
+      <div>
+        <!-- 主标题明确应用所属企业。 -->
+        <strong>远川物流</strong>
+        <!-- 副标题明确系统仅用于查单与异常响应。 -->
+        <span>查单与异常响应智能体</span>
+      </div>
+    </div>
+    <!-- 顶部操作区提供演示身份和接口状态控制。 -->
+    <div class="topbar-actions">
+      <!-- 接口状态徽标由后端实时状态驱动。 -->
+      <span id="system-status" class="status-pill neutral">正在连接</span>
+      <!-- 角色选择标签同时承担无障碍说明。 -->
+      <label class="role-picker" for="role-select">
+        <!-- 标签文字说明该控件用于切换演示角色。 -->
+        <span>演示角色</span>
+        <!-- 角色选项由应用初始化接口动态填充。 -->
+        <select id="role-select" aria-label="切换演示角色"></select>
+      </label>
+    </div>
+  </header>
+  <!-- 应用主体采用侧边导航与内容区双栏布局。 -->
+  <div class="app-shell">
+    <!-- 侧边栏提供工作台、指标和审计视图入口。 -->
+    <aside class="sidebar">
+      <!-- 试点说明提醒用户当前不是全量生产系统。 -->
+      <div class="pilot-card">
+        <!-- 使用普通文字标记试点状态，避免装饰性表情。 -->
+        <span class="eyebrow">一条干线 · 并行试点</span>
+        <!-- 说明业务目标是结构化和可追溯，而非盲目自动化。 -->
+        <p>先结构化，再自动答。<br>所有建议均需人工确认。</p>
+      </div>
+      <!-- 主导航使用按钮切换视图，无需额外路由依赖。 -->
+      <nav class="main-nav" aria-label="主导航">
+        <!-- 默认展示可调用业务工具的智能体助手。 -->
+        <button class="nav-item active" data-view="assistant" type="button"><span>01</span>智能体助手</button>
+        <!-- 运营工作台展示运单证据链和人工操作。 -->
+        <button class="nav-item" data-view="workspace" type="button"><span>02</span>运营工作台</button>
+        <!-- 指标页分离展示到货与回执数据。 -->
+        <button class="nav-item" data-view="metrics" type="button"><span>03</span>指标与口径</button>
+        <!-- 审计页仅向运输负责人和合规主管开放。 -->
+        <button class="nav-item" id="audit-nav" data-view="audits" type="button"><span>04</span>审计日志</button>
+      </nav>
+      <!-- 侧边栏底部列出关键产品边界。 -->
+      <div class="boundary-list">
+        <!-- 边界标题说明以下内容不可被系统能力覆盖。 -->
+        <strong>能力边界</strong>
+        <!-- 明确系统没有车辆路线控制能力。 -->
+        <span>不控制车辆路线</span>
+        <!-- 明确系统不自动承诺赔付。 -->
+        <span>不自动结算或赔付</span>
+        <!-- 明确人工确认不会触发自动外发。 -->
+        <span>不自动向客户发送</span>
+      </div>
+    </aside>
+    <!-- 主内容区包含四个可切换视图。 -->
+    <main class="main-content">
+      <!-- 智能体视图是默认首屏并提供任务型对话入口。 -->
+      <section id="view-assistant" class="view active" aria-labelledby="assistant-title">
+        <!-- 智能体页头强调工具能力与人工决定边界。 -->
+        <div class="page-heading">
+          <!-- 标题区说明系统不是通用闲聊机器人。 -->
+          <div>
+            <!-- 小标签标明智能体采用工具调用方式工作。 -->
+            <span class="eyebrow">TOOL-USING LOGISTICS AGENT</span>
+            <!-- 一级标题表达智能体与人工协作关系。 -->
+            <h1 id="assistant-title">把查单交给智能体，把决定留给人</h1>
+            <!-- 描述列出智能体可执行的真实后端工具。 -->
+            <p>用自然语言调用运单查询、证据聚合、指标统计和回复草稿工具；不自动外发，不绕过接管。</p>
+          </div>
+        </div>
+        <!-- 智能体布局由对话面板和工具说明面板组成。 -->
+        <div class="agent-layout">
+          <!-- 对话面板显示任务、工具答复和引用。 -->
+          <section class="panel agent-chat-panel" aria-label="物流智能体对话">
+            <!-- 对话头部显示当前运行模式，避免伪装模型能力。 -->
+            <div class="agent-chat-header">
+              <!-- 智能体身份区使用文字徽标和名称。 -->
+              <div class="agent-identity">
+                <!-- 文字徽标不依赖任何外部图像。 -->
+                <div class="agent-mark">AI</div>
+                <!-- 名称与职责说明保持清晰层级。 -->
+                <div><strong>远川查单智能体</strong><span>任务型助手 · 不做闲聊</span></div>
+              </div>
+              <!-- 模式徽标由 bootstrap 接口如实返回。 -->
+              <span id="agent-mode" class="status-pill neutral">检查运行模式</span>
+            </div>
+            <!-- 消息列表由对话接口动态追加。 -->
+            <div id="chat-messages" class="chat-messages" aria-live="polite">
+              <!-- 初始助手消息指导用户使用合成运单体验。 -->
+              <div class="message assistant-message">
+                <!-- 助手消息文字说明工具边界和示例编号。 -->
+                <p>你好，我可以按权限查询运单、解释异常、统计到货与回执，或生成需人工确认的回复草稿。</p>
+                <!-- 引用区说明演示数据不是实际运输记录。 -->
+                <span class="message-citation">合成演示环境 · 可尝试 YC-DEMO-001</span>
+              </div>
+            </div>
+            <!-- 快捷任务区帮助用户直接体验不同工具。 -->
+            <div class="quick-prompts" aria-label="快捷任务">
+              <!-- 快捷查单会触发运单聚合工具。 -->
+              <button type="button" data-prompt="YC-DEMO-001 到哪里？">查一票货</button>
+              <!-- 快捷列表会触发角色授权过滤。 -->
+              <button type="button" data-prompt="我有哪些运单？">查看授权运单</button>
+              <!-- 快捷草稿会触发新鲜度与合规校验。 -->
+              <button type="button" data-prompt="为 YC-DEMO-001 生成客户回复草稿">生成回复草稿</button>
+              <!-- 快捷指标会触发到货与回执分离统计。 -->
+              <button type="button" data-prompt="查看到货和回执指标">分离指标</button>
+            </div>
+            <!-- 对话表单提交单轮物流任务而非开放闲聊。 -->
+            <form id="agent-form" class="agent-input-form">
+              <!-- 输入框标签仅供读屏软件显示。 -->
+              <label class="sr-only" for="agent-input">输入物流任务</label>
+              <!-- 多行输入框支持自然语言运单任务。 -->
+              <textarea id="agent-input" rows="2" maxlength="1000" required placeholder="输入任务，例如：YC-DEMO-001 到哪里？"></textarea>
+              <!-- 发送按钮在请求期间禁用以避免重复任务。 -->
+              <button id="agent-send" class="button primary" type="submit">发送任务</button>
+            </form>
+          </section>
+          <!-- 工具说明面板展示智能体可调用的真实能力。 -->
+          <aside class="panel agent-guide">
+            <!-- 小标签标明这是实际工具清单。 -->
+            <span class="eyebrow">已接入后端工具</span>
+            <!-- 标题强调答复来自数据工具而非凭空生成。 -->
+            <h2>答复有工具依据</h2>
+            <!-- 工具列表逐项说明输入和输出。 -->
+            <ol class="tool-list">
+              <!-- 运单列表工具遵守角色与运单授权。 -->
+              <li><strong>授权运单查询</strong><span>只返回当前角色获批的运单。</span></li>
+              <!-- 聚合工具提供原始计划、轨迹和异常记录。 -->
+              <li><strong>运单证据聚合</strong><span>关联计划、轨迹、异常、回执及版本。</span></li>
+              <!-- 草稿工具在服务端执行数据新鲜度检查。 -->
+              <li><strong>回复草稿生成</strong><span>过期或风险数据直接停止建议。</span></li>
+              <!-- 指标工具分别计算到货和回执。 -->
+              <li><strong>分离指标统计</strong><span>不输出未固定口径的验收结论。</span></li>
+            </ol>
+            <!-- 边界提示说明模型和规则模式都受同一组硬约束。 -->
+            <div class="note-box">无论是否接入大模型，权限、人工接管、签核与不外发规则都由后端强制执行。</div>
+          </aside>
+        </div>
+      </section>
+      <!-- 运单工作台提供证据链和完整人工操作。 -->
+      <section id="view-workspace" class="view" aria-labelledby="workspace-title">
+        <!-- 页头介绍当前视图并提供 TMS 模拟入口。 -->
+        <div class="page-heading">
+          <!-- 标题区展示业务名称与说明。 -->
+          <div>
+            <!-- 小标题标明这是合成演示工作台。 -->
+            <span class="eyebrow">SYNTHETIC OPERATIONS DESK</span>
+            <!-- 一级标题描述核心工作对象。 -->
+            <h1 id="workspace-title">一票货的证据链</h1>
+            <!-- 页面说明强调数据更新时间、置信度和人工复核。 -->
+            <p>聚合轨迹、计划、异常与回执；每条答复都标明依据、更新时间与置信度。</p>
+          </div>
+          <!-- TMS 模拟按钮仅对工程师角色显示。 -->
+          <button id="tms-toggle" class="button secondary hidden" type="button">模拟 TMS 中断</button>
+        </div>
+        <!-- 工作台 grid 左侧为运单列表，右侧为详情与操作。 -->
+        <div class="workspace-grid">
+          <!-- 运单列表面板支持搜索与角色授权过滤。 -->
+          <section class="panel shipment-panel" aria-labelledby="shipment-list-title">
+            <!-- 列表面板头部显示授权运单数量。 -->
+            <div class="panel-header">
+              <!-- 列表标题说明数据范围。 -->
+              <h2 id="shipment-list-title">授权运单</h2>
+              <!-- 数量徽标由初始化数据更新。 -->
+              <span id="shipment-count" class="count-badge">0</span>
+            </div>
+            <!-- 搜索框按运单号、客户和路线过滤。 -->
+            <label class="search-box">
+              <!-- 搜索提示使用视觉上隐藏的文本供读屏软件读取。 -->
+              <span class="sr-only">搜索运单</span>
+              <!-- 输入框提供可搜索的占位示例。 -->
+              <input id="shipment-search" type="search" placeholder="搜索运单号 / 客户 / 路线" autocomplete="off">
+            </label>
+            <!-- 运单按钮列表由 JavaScript 根据授权数据渲染。 -->
+            <div id="shipment-list" class="shipment-list" aria-live="polite"></div>
+            <!-- 面板脚注说明所有数据均为合成演示。 -->
+            <p class="panel-footnote">全部数据均为合成演示，不代表真实客户或实际运输状态。</p>
+          </section>
+          <!-- 运单详情面板承载证据链与全部人工操作。 -->
+          <section class="panel detail-panel" aria-labelledby="detail-title">
+            <!-- 未选择运单时显示明确空状态。 -->
+            <div id="detail-empty" class="empty-state">
+              <!-- 空状态使用文字缩写而非外部图片。 -->
+              <div class="empty-mark">YC</div>
+              <!-- 空状态标题指导用户第一步操作。 -->
+              <h2>选择一条运单</h2>
+              <!-- 空状态说明详情将包含的内容。 -->
+              <p>查看从运输计划到签收回执的完整证据链。</p>
+            </div>
+            <!-- 选中运单后显示完整详情区域。 -->
+            <div id="detail-content" class="hidden">
+              <!-- 详情头部显示运单号、状态和登记异常入口。 -->
+              <div class="detail-heading">
+                <!-- 运单标识与状态区域。 -->
+                <div>
+                  <!-- 小标签标明当前数据是否为实时或只读快照。 -->
+                  <span id="detail-mode" class="eyebrow">当前聚合</span>
+                  <!-- 运单号作为详情一级标题。 -->
+                  <h2 id="detail-title">—</h2>
+                  <!-- 状态徽标容器显示在途、待刷新和人工接管等状态。 -->
+                  <div id="detail-badges" class="badge-row"></div>
+                </div>
+                <!-- 异常登记按钮只对调度员且非只读状态开放。 -->
+                <button id="event-open" class="button primary" type="button">登记异常</button>
+              </div>
+              <!-- 运单基础字段使用定义列表呈现。 -->
+              <dl id="detail-meta" class="shipment-meta"></dl>
+              <!-- 人工接管警示条仅在存在接管原因时显示。 -->
+              <div id="takeover-banner" class="alert-banner hidden"></div>
+              <!-- 详情标签页切换证据、协作和接管区域。 -->
+              <div class="detail-tabs" role="tablist" aria-label="运单详情分区">
+                <!-- 默认展示可追溯证据链。 -->
+                <button class="detail-tab active" data-detail-tab="evidence" type="button">证据链</button>
+                <!-- 协作页包含回复与分派操作。 -->
+                <button class="detail-tab" data-detail-tab="collaboration" type="button">回复与分派</button>
+                <!-- 接管页记录人工接管原因和签核人。 -->
+                <button class="detail-tab" data-detail-tab="takeover" type="button">人工接管</button>
+              </div>
+              <!-- 证据链分区展示计划、轨迹、异常和回执。 -->
+              <div id="detail-tab-evidence" class="detail-tab-panel active">
+                <!-- 时间线标题说明事件按发生时间倒序排列。 -->
+                <h3 class="section-title">事件时间线</h3>
+                <!-- 事件时间线由后端聚合数据渲染。 -->
+                <div id="timeline" class="timeline"></div>
+              </div>
+              <!-- 协作分区提供草稿、回复签核和结构化分派。 -->
+              <div id="detail-tab-collaboration" class="detail-tab-panel">
+                <!-- 回复草稿卡片明确不会自动外发。 -->
+                <section class="action-card">
+                  <!-- 卡片头部解释草稿用途和边界。 -->
+                  <div class="action-card-heading">
+                    <!-- 标题区包含序号和说明。 -->
+                    <div>
+                      <!-- 小标签标明该功能属于客服辅助。 -->
+                      <span class="eyebrow">客服辅助</span>
+                      <!-- 标题明确草稿状态。 -->
+                      <h3>可追溯回复草稿</h3>
+                    </div>
+                    <!-- 生成按钮会经过后端新鲜度与合规校验。 -->
+                    <button id="draft-generate" class="button secondary" type="button">生成草稿</button>
+                  </div>
+                  <!-- 草稿文本框允许客服进行人工修正。 -->
+                  <label for="reply-draft">回复内容</label>
+                  <!-- 文本框默认提示如何获得可用草稿。 -->
+                  <textarea id="reply-draft" rows="5" placeholder="点击“生成草稿”，或在此录入人工回复。风险事件须先完成人工接管。"></textarea>
+                  <!-- 回复操作底部显示边界并触发人工签核。 -->
+                  <div class="action-footer">
+                    <!-- 提示文字说明确认不等于自动外发。 -->
+                    <span>确认后仅保存为“已确认未发送”</span>
+                    <!-- 确认按钮仅向客服主管开放。 -->
+                    <button id="reply-confirm" class="button primary" type="button">确认回复</button>
+                  </div>
+                </section>
+                <!-- 分派卡片落实处理人、截止时间和退回原因硬要求。 -->
+                <section class="action-card">
+                  <!-- 分派标题说明该操作需要人工确认。 -->
+                  <div class="action-card-heading">
+                    <!-- 标题区描述异常路由用途。 -->
+                    <div>
+                      <!-- 小标签标明该功能属于异常协同。 -->
+                      <span class="eyebrow">异常协同</span>
+                      <!-- 标题明确这是结构化分派。 -->
+                      <h3>结构化异常分派</h3>
+                    </div>
+                  </div>
+                  <!-- 分派表单使用两列网格在移动端自动折行。 -->
+                  <form id="assignment-form" class="form-grid">
+                    <!-- 关联事件标签确保分派能追溯到原异常。 -->
+                    <label for="assignment-event">关联异常</label>
+                    <!-- 下拉框由当前运单事件填充。 -->
+                    <select id="assignment-event" required></select>
+                    <!-- 处理人标签说明该字段为必填。 -->
+                    <label for="assignment-assignee">处理人</label>
+                    <!-- 处理人输入框默认提供合成责任人示例。 -->
+                    <input id="assignment-assignee" value="叶书" required>
+                    <!-- 截止时间标签说明该字段为必填。 -->
+                    <label for="assignment-due">截止时间</label>
+                    <!-- 日期时间控件由浏览器负责格式校验。 -->
+                    <input id="assignment-due" type="datetime-local" required>
+                    <!-- 退回原因标签提示无退回时也应明确填写。 -->
+                    <label for="assignment-return">退回原因</label>
+                    <!-- 默认“无”保证演示表单满足后端必填约束。 -->
+                    <input id="assignment-return" value="无" required>
+                    <!-- 分派建议标签覆盖整行文本区域。 -->
+                    <label class="full-width" for="assignment-suggestion">分派建议</label>
+                    <!-- 建议文本框保存当次人工确认内容供审计重建。 -->
+                    <textarea id="assignment-suggestion" class="full-width" rows="3" required>请核对异常证据并在截止时间前反馈处理结果。</textarea>
+                    <!-- 表单底部说明和提交按钮占满整行。 -->
+                    <div class="action-footer full-width">
+                      <!-- 提示文字明确提交即代表人工签核。 -->
+                      <span>提交即人工确认，不会只改“已转交”状态</span>
+                      <!-- 提交按钮触发后端完整字段与接管校验。 -->
+                      <button class="button primary" type="submit">确认分派</button>
+                    </div>
+                  </form>
+                </section>
+                <!-- 历史记录卡片展示已确认回复与分派。 -->
+                <section class="action-card">
+                  <!-- 历史标题说明记录只来自人工确认结果。 -->
+                  <h3>已确认记录</h3>
+                  <!-- 历史列表由运单详情动态渲染。 -->
+                  <div id="confirmation-history" class="confirmation-history"></div>
+                </section>
+              </div>
+              <!-- 人工接管分区用于记录停止自动建议的责任链。 -->
+              <div id="detail-tab-takeover" class="detail-tab-panel">
+                <!-- 接管卡片解释哪些风险必须停止自动建议。 -->
+                <section class="action-card risk-card">
+                  <!-- 风险标题说明该环节是前置条件。 -->
+                  <span class="eyebrow">合规前置</span>
+                  <!-- 标题明确接管需要记录的三项核心字段。 -->
+                  <h3>原因、接手人、确认时间</h3>
+                  <!-- 描述文字列出必须人工处理的风险事件。 -->
+                  <p>赔付、危险品、紧急事故，以及 GPS 弱网、改地址、回执延迟、依据缺失或系统不可用时，停止自动建议。</p>
+                  <!-- 接管表单由调度、客服或合规角色提交。 -->
+                  <form id="takeover-form" class="form-grid">
+                    <!-- 接手人标签说明责任必须落实到人。 -->
+                    <label for="takeover-assignee">接手人</label>
+                    <!-- 接手人输入框提供合成合规主管示例。 -->
+                    <input id="takeover-assignee" value="傅景" required>
+                    <!-- 接管原因标签说明不能省略风险依据。 -->
+                    <label for="takeover-reason">接管原因</label>
+                    <!-- 原因输入框由当前运单风险原因预填。 -->
+                    <input id="takeover-reason" required placeholder="填写停止自动建议的具体原因">
+                    <!-- 接管提交区域占满整行。 -->
+                    <div class="action-footer full-width">
+                      <!-- 提示文字说明确认时间由服务端生成。 -->
+                      <span>确认时间由服务端记录并写入审计</span>
+                      <!-- 提交按钮执行人工接管签核。 -->
+                      <button class="button danger" type="submit">确认人工接管</button>
+                    </div>
+                  </form>
+                </section>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+      <!-- 指标视图分离展示到货与回执，不做未决口径验收。 -->
+      <section id="view-metrics" class="view" aria-labelledby="metrics-title">
+        <!-- 指标页头解释样本和统计限制。 -->
+        <div class="page-heading">
+          <!-- 标题区说明数据只用于演示采集。 -->
+          <div>
+            <!-- 小标签标明指标属于观察而非验收。 -->
+            <span class="eyebrow">OBSERVE, NOT CERTIFY</span>
+            <!-- 一级标题突出到货与回执分离。 -->
+            <h1 id="metrics-title">到货与回执，分开看</h1>
+            <!-- 描述说明不会将两类时间点混为一个指标。 -->
+            <p>仅统计当前角色授权范围内的合成运单，不用消息发送量代替实际完成量。</p>
+          </div>
+        </div>
+        <!-- 指标卡片区由初始化数据填充。 -->
+        <div class="metric-grid">
+          <!-- 到货卡片显示样本量和准时率。 -->
+          <article class="metric-card accent">
+            <!-- 小标签明确指标名称。 -->
+            <span class="eyebrow">到货准时率</span>
+            <!-- 大字号数值只表达演示样本计算结果。 -->
+            <strong id="arrival-rate">—</strong>
+            <!-- 分子分母由后端返回。 -->
+            <p id="arrival-fraction">暂无已到货样本</p>
+          </article>
+          <!-- 回执卡片与到货卡片并列以避免混淆。 -->
+          <article class="metric-card gold">
+            <!-- 小标签明确这是回执及时率。 -->
+            <span class="eyebrow">回执及时率</span>
+            <!-- 大字号数值使用独立计算结果。 -->
+            <strong id="receipt-rate">—</strong>
+            <!-- 分子分母与到货指标分开呈现。 -->
+            <p id="receipt-fraction">暂无已到货样本</p>
+          </article>
+          <!-- 样本卡片提示当前授权数据规模。 -->
+          <article class="metric-card plain">
+            <!-- 小标签说明统计范围。 -->
+            <span class="eyebrow">授权运单样本</span>
+            <!-- 数值显示当前角色可见的运单总数。 -->
+            <strong id="metric-sample">0</strong>
+            <!-- 描述提醒角色不同会导致样本范围不同。 -->
+            <p>按角色与运单授权过滤</p>
+          </article>
+        </div>
+        <!-- 口径说明卡片列出不能自动判定验收的原因。 -->
+        <section class="panel methodology-card">
+          <!-- 标题明确这些是待固定口径。 -->
+          <h2>未固定口径，不判定达标</h2>
+          <!-- 列表逐项说明业务负责人需要确认的规则。 -->
+          <ul class="methodology-list">
+            <!-- 首次响应起算点尚未确定。 -->
+            <li><strong>15 分钟起算点</strong><span>异常发生、系统识别还是人工确认，待运输负责人书面固定。</span></li>
+            <!-- 误报率分母和统计周期尚未确定。 -->
+            <li><strong>误报率口径</strong><span>误报定义、分母、统计周期和排除规则均未固定。</span></li>
+            <!-- 回执演示窗口不代表真实业务承诺。 -->
+            <li><strong>回执时间窗</strong><span>页面使用 24 小时演示计算，正式口径需承运商经理与客服确认。</span></li>
+          </ul>
+          <!-- 后端口径注释动态展示当前样本限制。 -->
+          <p id="metrics-note" class="note-box"></p>
+        </section>
+      </section>
+      <!-- 审计视图仅向经理和合规角色开放。 -->
+      <section id="view-audits" class="view" aria-labelledby="audits-title">
+        <!-- 审计页头说明记录用于重建处理过程。 -->
+        <div class="page-heading">
+          <!-- 标题区说明审计目的。 -->
+          <div>
+            <!-- 小标签标明审计具备版本追溯能力。 -->
+            <span class="eyebrow">TRACEABLE DECISIONS</span>
+            <!-- 一级标题明确审计记录用途。 -->
+            <h1 id="audits-title">每个决定，都能重建</h1>
+            <!-- 描述列出审计保存的核心信息。 -->
+            <p>查看版本、建议内容、人工修正与签核人；不记录口令或非必要个人信息。</p>
+          </div>
+        </div>
+        <!-- 审计面板支持按授权运单筛选。 -->
+        <section class="panel audit-panel">
+          <!-- 审计筛选栏包含运单选择器。 -->
+          <div class="audit-filter">
+            <!-- 选择器标签说明审计按运单查询。 -->
+            <label for="audit-shipment">选择运单</label>
+            <!-- 运单选项来自当前角色授权列表。 -->
+            <select id="audit-shipment"></select>
+          </div>
+          <!-- 审计记录列表由独立审计接口渲染。 -->
+          <div id="audit-list" class="audit-list"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <!-- 异常登记对话框由调度员打开。 -->
+  <dialog id="event-dialog" class="modal">
+    <!-- 对话框表单通过 POST 语义提交结构化异常。 -->
+    <form id="event-form" method="dialog">
+      <!-- 对话框头部提供标题和关闭按钮。 -->
+      <div class="modal-heading">
+        <!-- 标题区说明异常会关联原运单。 -->
+        <div>
+          <!-- 小标签强调低负担结构化采集。 -->
+          <span class="eyebrow">结构化采集</span>
+          <!-- 标题说明当前操作。 -->
+          <h2>登记异常事件</h2>
+        </div>
+        <!-- 取消按钮只关闭对话框，不写入数据。 -->
+        <button id="event-close" class="icon-button" type="button" aria-label="关闭">×</button>
+      </div>
+      <!-- 表单网格承载异常去重键和业务字段。 -->
+      <div class="form-grid">
+        <!-- 业务编号标签说明其用于恢复后去重。 -->
+        <label for="event-id">业务事件编号</label>
+        <!-- 编号输入框由页面自动生成且允许回放时指定。 -->
+        <input id="event-id" required>
+        <!-- 异常类型标签说明事件必须结构化。 -->
+        <label for="event-type">异常类型</label>
+        <!-- 类型选项由事件字典填充。 -->
+        <select id="event-type" required></select>
+        <!-- 发生时间标签用于构建完整事件时间线。 -->
+        <label for="event-time">发生时间</label>
+        <!-- 日期时间输入默认填入当前时间。 -->
+        <input id="event-time" type="datetime-local" required>
+        <!-- 数据来源标签保证证据可以追溯。 -->
+        <label for="event-source">数据来源</label>
+        <!-- 来源输入框默认使用调度补录。 -->
+        <input id="event-source" value="调度补录" required>
+        <!-- 描述标签占满整行。 -->
+        <label class="full-width" for="event-description">原始描述</label>
+        <!-- 描述文本框保留原始反馈，不用模型猜测补齐。 -->
+        <textarea id="event-description" class="full-width" rows="4" required placeholder="例如：司机安全停车后反馈“堵了，进不去”"></textarea>
+        <!-- 证据完整性复选框说明缺失字段会触发人工接管。 -->
+        <label class="checkbox-label full-width" for="event-complete">
+          <!-- 默认选中表示关键字段已核对。 -->
+          <input id="event-complete" type="checkbox" checked>
+          <!-- 文本解释取消选中后的业务行为。 -->
+          <span>轨迹、计划和异常关键字段已核对完整</span>
+        </label>
+      </div>
+      <!-- 对话框底部提示提交后的处理规则。 -->
+      <div class="modal-footer">
+        <!-- 说明文字明确风险事件会停止自动建议。 -->
+        <span>风险事件将自动转入人工接管，不生成客户承诺。</span>
+        <!-- 提交按钮执行事件登记与幂等去重。 -->
+        <button class="button primary" type="submit">保存事件</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- 全局消息提示容器用于展示成功与业务错误。 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- 页脚说明合成数据与人工流程边界。 -->
+  <footer class="footer">远川物流合成试点演示 · 原人工流程保留并可随时切回 · 建议未确认不生效</footer>
+  <!-- 加载浏览器交互逻辑，defer 确保 DOM 就绪后执行。 -->
+  <script src="/app.js" defer></script>
+<!-- 结束页面主体。 -->
+</body>
+<!-- 结束 HTML 文档。 -->
+</html>
