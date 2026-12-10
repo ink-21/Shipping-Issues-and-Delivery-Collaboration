@@ -12,5 +12,5 @@ COPY knowledge ./knowledge
 COPY public ./public
 COPY reports ./reports
 EXPOSE 8000
-# 使用 Uvicorn 启动生产 ASGI 应用。
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 使用 Uvicorn 启动生产 ASGI 应用；默认 8000，平台注入 $PORT 时（Render/HF Spaces）自动改用该端口。
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
