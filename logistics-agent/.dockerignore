@@ -1,12 +1,12 @@
-# 排除本地依赖，容器内会根据锁文件重新安装。
-node_modules
-# 排除本地数据库，容器启动时生成干净的演示数据。
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.coverage
+htmlcov
 data
-# 排除 Git 元数据，缩小构建上下文。
+tests
+scripts
 .git
-# 排除测试结果和缓存文件。
-coverage
-# 排除本地环境变量，防止密钥进入镜像。
 .env
-# 排除日志文件，保持镜像整洁。
 *.log

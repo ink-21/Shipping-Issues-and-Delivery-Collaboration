@@ -2,43 +2,47 @@
 
 > 一票货的最后一公里——可运行的合成案例 MVP，以及运输异常与签收协作的业务调研资料。
 
-![Status](https://img.shields.io/badge/status-synthetic%20MVP-yellow) ![Node](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white) ![Tests](https://img.shields.io/badge/tests-14%20passed-brightgreen) ![License](https://img.shields.io/badge/license-MIT-green)
+![Status](https://img.shields.io/badge/status-synthetic%20MVP-yellow) ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-main%20backend-009688) ![Harness](https://img.shields.io/badge/quality-Harness-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## 可运行 MVP
 
-动态应用位于 [`logistics-agent/`](logistics-agent/)。它不是 FastAPI 项目，也不依赖外部数据库或前端构建工具：
+动态应用位于 [`logistics-agent/`](logistics-agent/)。主后端采用 **Python + FastAPI**，使用 Pydantic 校验请求，并通过统一信封返回业务结果；前端无需构建，数据库无需独立服务。
 
-- **运行时**：Node.js 20+、原生 HTTP、CommonJS；唯一生产依赖为 `sql.js 1.13.0`。
+- **运行时**：Python 3.11 / 3.12、FastAPI、Uvicorn；入口为 `python -m uvicorn app.main:app --host 0.0.0.0 --port 8000`。
 - **前端**：原生 HTML / CSS / JavaScript，提供智能体助手、运营工作台、分离指标和审计日志四个视图。
-- **数据**：sql.js（WebAssembly SQLite）持久化到 `data/logistics.sqlite`；首次启动生成 **4 条合成运单**及其计划、轨迹、异常、到货或回执事件。
+- **数据**：Python 标准库 `sqlite3` 直接操作 `data/logistics.sqlite`；首次启动生成 **4 条合成运单**及其计划、轨迹、异常、到货或回执事件。
 - **智能体**：按规则选择受限意图并调用 `list_shipments`、`get_shipment`、`get_metrics`、`draft_reply`、`suggest_assignment`、`search_knowledge` 六项后端能力；返回 `run_id`、`trace`、`citations` 和真实的 `model_status`。
 - **知识检索（RAG）**：启动时加载 [`knowledge/documents.json`](logistics-agent/knowledge/documents.json) 中的 **8 篇**合成知识文档，使用关键词与中文二元词元检索，保留 `logistics-fXX` 证据编号；**没有向量数据库、Embedding 或语义向量检索**。
 - **可选模型增强**：本地 Ollama 使用原生 `/api/chat` 并设置 `think:false`，云端可使用 OpenAI 兼容 `/chat/completions`。未配置模型时可完整使用规则模式；模型故障或输出虚构外发、赔付等越界内容时，明确降级为规则答复。
+- **质量验证**：Harness 统一执行环境自检、接口与检索、业务红线、模型协议与安全验证，并生成 JSON 和 Markdown 实测报告。
 - **业务硬约束**：按角色和运单授权、超过 5 分钟标记待刷新、高风险事件人工接管、分派与回复人工签核；系统不自动外发、不控制车辆、不结算或承诺赔付。
 
-详细模块、数据表、时序、权限和故障恢复见 [`docs/architecture.md`](docs/architecture.md)。
+详细模块、数据表、时序、权限和故障恢复见 [`docs/architecture.md`](docs/architecture.md)，技术选型与工程组织见 [`docs/技术方案.md`](docs/技术方案.md)。
 
 ## 快速启动
 
 ### 1. 本地启动
 
-前置条件：Node.js **20 或更高版本**及 npm。在仓库根目录打开 PowerShell：
+前置条件：Python **3.11 或更高版本**。在仓库根目录打开 PowerShell，执行：
 
 ```powershell
 Set-Location .\logistics-agent
-npm ci
-npm start
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-浏览器打开 **http://localhost:8000**。服务默认监听 `0.0.0.0:8000`，首次启动会在当前应用目录创建 `data/logistics.sqlite`。未配置模型时，页面会如实显示“规则演示模式（未配置模型）”，无需 API key。
+浏览器打开 **http://localhost:8000**。服务监听 `0.0.0.0:8000`，首次启动会在当前应用目录创建 `data/logistics.sqlite`。未配置模型时，页面会如实显示“规则演示模式（未配置模型）”，无需 API key。
 
-开发时可选：
+开发时安装开发依赖并启用自动重载：
 
 ```powershell
-npm run dev
+python -m pip install -r requirements-dev.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-`npm run dev` 使用 Node.js 原生 `--watch`。可通过环境变量修改监听端口和数据库目录，例如 `$env:PORT = "8100"`、`$env:DATA_DIR = ".\data"`；修改后需重新启动服务。
+如需修改数据库目录，可在启动前设置 `$env:DATA_DIR = ".\data"`；环境变量应在启动应用的同一个 PowerShell 会话中设置。
 
 ### 2. 可选：接入本地 Ollama
 
@@ -51,7 +55,7 @@ $env:MODEL_BASE_URL = "http://127.0.0.1:11434"
 $env:MODEL_NAME = "qwen3.5:4b"
 $env:MODEL_TIMEOUT_MS = "90000"
 Remove-Item Env:MODEL_API_KEY -ErrorAction SilentlyContinue
-npm start
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 本地 Ollama 使用服务根地址，**不要在 `MODEL_BASE_URL` 后添加 `/v1`**。应用调用原生 `/api/chat`，请求使用 `stream:false`、`think:false`，并将 `num_predict` 限制为 360，避免长推理耗尽输出预算。默认超时为 90000 毫秒（90 秒），可通过 `MODEL_TIMEOUT_MS` 设置为 1000～180000 毫秒；非法值回退到 90000。
@@ -60,37 +64,50 @@ npm start
 
 **应用不会自动读取 `.env`。** [`logistics-agent/.env.example`](logistics-agent/.env.example) 仅是配置示例；复制该文件不等于完成配置，必须在进程环境中设置变量。上述 `$env:` 设置只对当前 PowerShell 会话生效。首页的“大模型已配置”只表示地址和模型名齐全，实际调用结果以每次答复的 `model_status` 与执行轨迹为准。
 
-### 3. 运行测试
+### 3. 运行 Harness
 
-在 `logistics-agent/` 目录执行：
+在 `logistics-agent/` 目录、已激活的虚拟环境中执行：
 
 ```powershell
-npm test
-npm run test:coverage
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python scripts/run_harness.py
 ```
 
-- `npm test` 使用 Node.js 原生测试运行器，当前 **14 项全部通过**（计数包含 1 个父测试和 13 个子测试），覆盖真实 HTTP 接口、权限、工具、检索、人工接管、快照恢复及模型安全降级。
-- 最新 `npm run test:coverage` 同为 **14/14 通过**，总体**行覆盖率 97.13%**、**函数覆盖率 100%**。
-- 测试使用独立临时数据库和随机端口；模型测试启动本地模拟 HTTP 服务，覆盖 Ollama 原生协议、OpenAI 兼容协议与违规输出降级，不依赖外部密钥。
-- 真实本地 `qwen3.5:4b` 联调和浏览器 UI 验证均已通过。这些是本地联调与人工验证记录，**不代表 CI 已运行**，也不构成业务验收。
+Harness 包含：
+
+1. **环境自检**：检查运行环境、依赖和应用所需本地资源；
+2. **阶段 1——接口与检索**：执行 `tests/test_stage1.py`；
+3. **阶段 2——业务红线**：执行 `tests/test_stage2.py`；
+4. **阶段 3——模型协议与安全**：执行 `tests/test_stage3.py`。
+
+运行后生成：
+
+- `reports/harness-latest.json`：供程序和 CI 读取的结构化结果；
+- `reports/harness-latest.md`：供人工核对的实测摘要。
+
+**测试数量、通过情况和失败详情以 `reports/harness-latest.md` 的实测结果为准。** CI 在 Python 3.11 和 3.12 环境执行 Harness；静态文档不预先声明测试通过结论。
 
 ## 系统架构
 
 ```mermaid
 flowchart LR
     U[浏览器用户] --> B[原生 HTML / CSS / JavaScript]
-    B -->|同源 HTTP / JSON| H[Node.js 20 原生 HTTP]
-    H --> A[受限 Agent 编排]
-    H --> S[Store 业务规则与授权]
+    B -->|同源 HTTP / JSON| F[FastAPI / Uvicorn]
+    F --> M[app/main.py：Pydantic 与统一信封]
+    M --> A[app/agent.py：受限 Agent 编排]
+    M --> S[app/store.py：业务规则与授权]
     A -->|六项受限能力| S
-    A --> K[关键词与中文二元词元检索]
+    A --> K[app/knowledge.py：关键词与中文二元词元检索]
     K --> D[knowledge/documents.json：8 篇证据文档]
-    A -->|可选模型请求| M[Ollama 原生 / OpenAI 兼容模型]
-    S --> Q[(sql.js / SQLite 文件)]
+    A -->|可选模型请求| L[Ollama 原生 / OpenAI 兼容模型]
+    S --> Q[(标准库 sqlite3 / SQLite 文件)]
     S --> P[快照 / 审计 / 人工签核]
+    H[Harness] --> F
+    H --> R[reports/harness-latest.json / .md]
 ```
 
-模型只在确定性工具执行后增强表达，不自主调用工具，也不能绕过 `Store` 中的权限、数据新鲜度和人工接管规则。
+模型只在确定性工具执行后增强表达，不自主调用工具，也不能绕过 `app/store.py` 中的权限、数据新鲜度和人工接管规则。
 
 ## 演示路径
 
@@ -116,8 +133,9 @@ GET 请求通过 `?role=<角色>` 传递演示身份，POST 请求在 JSON body 
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
-| GET | `/api/health` | 服务、Node、数据库、模型配置和知识文档数量健康信息 |
-| GET | `/api/bootstrap` | 当前角色的授权运单、指标、事件类型、系统状态和 Agent 能力 |
+| GET | `/api/health` | 服务、Python、数据库、模型配置、知识文档数量和真实 Harness 摘要 |
+| GET | `/api/bootstrap` | 当前角色的授权运单、指标、事件类型、系统状态、Agent 能力和真实 Harness 摘要 |
+| GET | `/api/harness/status` | 查询当前 Harness 状态与实测摘要 |
 | GET | `/api/knowledge/search?q=...` | 返回最多 3 条知识匹配、透明得分、命中词元和证据 |
 | POST | `/api/agent/chat` | 执行单轮受限物流任务；body 至少含 `role`、`message` |
 | POST | `/api/system/tms` | 工程师模拟 TMS 中断或恢复；body 含布尔值 `available` |
@@ -133,6 +151,7 @@ PowerShell 调用示例：
 
 ```powershell
 Invoke-RestMethod "http://localhost:8000/api/health"
+Invoke-RestMethod "http://localhost:8000/api/harness/status"
 
 $body = @{ role = "dispatcher"; message = "YC-DEMO-001 到哪里？" } | ConvertTo-Json
 Invoke-RestMethod -Uri "http://localhost:8000/api/agent/chat" -Method Post -ContentType "application/json" -Body $body
@@ -162,7 +181,7 @@ docker build -t yuanchuan-logistics-agent .\logistics-agent
 docker run --rm -p 8000:8000 -v logistics-agent-data:/tmp/logistics-agent-data yuanchuan-logistics-agent
 ```
 
-镜像基于 `node:20-alpine`，通过锁文件安装生产依赖，并显式复制 `src/`、`public/` 和 **`knowledge/`**，因此容器内知识检索不依赖宿主机挂载。默认 `DATA_DIR=/tmp/logistics-agent-data`；不挂载卷时，删除容器会丢失其中的演示变更。
+镜像基于 **`python:3.11-slim`**，通过 Uvicorn 启动 FastAPI 应用。默认数据目录为 `/tmp/logistics-agent-data`；不挂载卷时，删除容器会丢失其中的演示变更。
 
 容器默认使用规则模式。Windows Docker Desktop 如需连接宿主机 Ollama，可运行完整命令：
 
@@ -183,20 +202,26 @@ docker run --rm -p 8000:8000 `
 ```text
 .
 ├── logistics-agent/                         # 可运行动态 MVP
-│   ├── src/
-│   │   ├── server.js                        # 进程启动、PORT 校验与监听
-│   │   ├── app.js                           # 原生 HTTP 路由、静态资源与统一响应
-│   │   ├── agent.js                         # 意图、工具编排、模型调用、降级与轨迹
-│   │   ├── store.js                         # SQLite、授权、业务规则、快照与审计
-│   │   └── knowledge.js                     # 本地词法检索与引用
+│   ├── app/
+│   │   ├── main.py                          # FastAPI、Pydantic、路由、静态资源与统一信封
+│   │   ├── agent.py                         # 意图、工具编排、模型调用、降级与轨迹
+│   │   ├── store.py                         # sqlite3、授权、业务规则、快照与审计
+│   │   └── knowledge.py                     # 本地词法检索与引用
 │   ├── public/                              # 原生 HTML / CSS / JavaScript
 │   ├── knowledge/documents.json             # 8 篇带 logistics-fXX 证据的知识文档
-│   ├── tests/app.test.js                    # 原生 Node 端到端测试
-│   ├── Dockerfile                           # Node 20 Alpine；包含知识库
-│   ├── package.json / package-lock.json     # 脚本与锁定依赖
+│   ├── scripts/run_harness.py               # 环境自检与三阶段 Harness 入口
+│   ├── tests/
+│   │   ├── test_stage1.py                   # 接口与检索
+│   │   ├── test_stage2.py                   # 业务红线
+│   │   └── test_stage3.py                   # 模型协议与安全
+│   ├── reports/                             # Harness JSON / Markdown 实测报告
+│   ├── requirements.txt                     # 运行依赖
+│   ├── requirements-dev.txt                 # 开发与验证依赖
+│   ├── Dockerfile                           # python:3.11-slim + Uvicorn
 │   └── .env.example                         # 环境变量示例，不会被自动加载
 ├── docs/
-│   ├── architecture.md                      # 实际实现架构说明
+│   ├── architecture.md                      # 当前实现架构说明
+│   ├── 技术方案.md                           # 技术选型、工程组织与验证方案
 │   └── 提示词.md                            # 作业提交版智能体开发提示词
 ├── discovery-report.md                      # 业务需求发现报告与 logistics-fXX 证据
 ├── 运输异常与签收协作-业务挖掘报告.md
@@ -277,6 +302,7 @@ docker run --rm -p 8000:8000 `
 - “15 分钟响应”“不高于 10% 误报率”是目标，不是已达成的验收结果。正式分母、时间窗、排除规则、授权粒度、接管阈值与留存期限仍需责任人确认。
 - MVP 的角色参数只是演示机制，**没有生产认证、账号体系或安全会话**；不应直接暴露到公网承载真实业务。
 - 当前没有真实 TMS/GPS 对接、自动外发、车辆控制、结算扣罚、向量数据库、高可用或生产级审计保留策略。模型输出审查是有限规则兜底，不等同于完整安全保证。
+- Harness 报告反映当次技术验证结果，不等于真实业务验收；测试数量和结果以 `reports/harness-latest.md` 的实测结果为准。
 - 本仓库没有可声称的公网动态应用地址或生产部署验收记录。
 
 ## 静态资料归档

@@ -1,6 +1,6 @@
 # 远川物流智能体架构说明
 
-本文描述仓库中 [`logistics-agent/`](../logistics-agent/) 的**当前实际实现**，不是未来生产架构或技术选型建议。核对日期：2026-12-10。
+本文描述仓库中 [`logistics-agent/`](../logistics-agent/) 的**当前实际实现**，不是未来生产架构或技术选型建议。核对日期：2026-12-10。技术选型与工程组织另见[《技术方案》](技术方案.md)。
 
 ## 1. 范围与运行基线
 
@@ -8,14 +8,16 @@
 
 | 项目 | 当前实现 |
 |---|---|
-| 运行时 | Node.js 20+，CommonJS，原生 `node:http` |
-| Web 框架 | 无；不是 FastAPI、Express 或其他 Web 框架 |
-| 数据库 | `sql.js 1.13.0` 提供的 WebAssembly SQLite，持久化为 SQLite 文件 |
+| 运行时 | Python 3.11+；CI 验证 3.11 / 3.12，本地已验证 3.14 |
+| Web 框架 | FastAPI，Uvicorn ASGI 服务器 |
+| 请求校验与响应 | Pydantic 校验请求；成功与失败均使用统一业务信封 |
+| 数据库 | Python 标准库 `sqlite3`，持久化为 SQLite 文件 |
 | 浏览器端 | 原生 HTML / CSS / JavaScript，无构建步骤、无前端框架 |
 | 知识检索 | 8 篇本地 JSON 文档；关键词加权与中文二元词元匹配 |
 | 模型 | 本地 Ollama 原生 `/api/chat`（`think:false`）或云端 OpenAI 兼容 `/chat/completions`；Ollama 无需 API key |
-| 测试 | Node.js 原生 `node:test`；当前 14 项全部通过 |
-| 部署 | 本地 Node 进程或单个 `node:20-alpine` Docker 容器 |
+| 质量验证 | `scripts/run_harness.py` 统一执行环境自检与三阶段测试，生成 JSON / Markdown 实测报告 |
+| CI | Python 3.11 和 3.12 环境分别执行 Harness |
+| 部署 | 本地 Uvicorn 进程或单个 `python:3.11-slim` Docker 容器 |
 | 数据边界 | 4 条合成运单；没有真实 TMS、GPS、客户或承运商连接 |
 
 应用明确不实现生产身份认证、自动外发、车辆路线控制、自动结算扣罚或赔付承诺，也不使用向量数据库。
@@ -28,53 +30,56 @@ flowchart TB
         UI[index.html / app.js / styles.css]
     end
 
-    subgraph Node[单个 Node.js 20 进程]
-        Server[server.js：启动与端口校验]
-        HTTP[app.js：静态资源、路由、统一响应]
-        Agent[agent.js：意图、工具编排、模型与降级]
-        Store[store.js：授权、业务规则、聚合与持久化]
-        KB[knowledge.js：词法检索]
-        Server --> HTTP
-        HTTP --> Agent
-        HTTP --> Store
+    subgraph Python[单个 Python / Uvicorn 进程]
+        Main[app/main.py：FastAPI、Pydantic、路由与统一响应]
+        Agent[app/agent.py：意图、工具编排、模型与降级]
+        Store[app/store.py：授权、业务规则、聚合与持久化]
+        KB[app/knowledge.py：词法检索]
+        Main --> Agent
+        Main --> Store
         Agent --> Store
         Agent --> KB
     end
 
-    UI -->|同源 HTTP / JSON| HTTP
+    UI -->|同源 HTTP / JSON| Main
     KB --> Docs[(knowledge/documents.json)]
     Store --> DB[(DATA_DIR/logistics.sqlite)]
     Agent -->|可选，默认 90 秒超时| Model[Ollama 原生 / OpenAI 兼容服务]
+    Harness[scripts/run_harness.py] --> Main
+    Harness --> Reports[(reports/harness-latest.json / .md)]
+    API[GET /api/harness/status] --> Main
 ```
 
 ### 2.1 模块职责
 
 | 文件 | 职责 | 关键边界 |
 |---|---|---|
-| `src/server.js` | 读取 `PORT`，创建应用，监听 `0.0.0.0`，记录启动错误 | 端口须为 1～65535 的整数；初始化失败以非零状态退出 |
-| `src/app.js` | 静态文件白名单、API 路由、JSON 解析、统一成功/错误信封 | JSON 请求体最大 1 MB；未知异常只返回通用 500，不外泄堆栈 |
-| `src/agent.js` | 角色预检、意图选择、运单号提取、检索、工具编排、可选模型增强、安全审查 | 工具先于模型执行；模型不能自行选择 SQL、调用写接口或绕过业务规则 |
-| `src/store.js` | 建表、种子数据、按运单授权、事件去重、草稿/分派/回复/接管、指标、快照、审计、落盘 | 所有关键权限和业务约束在服务端执行；当前为演示级单进程持久化 |
-| `src/knowledge.js` | 启动时读取知识 JSON，生成检索字段，计算透明词法得分并返回证据 | 没有 Embedding、向量索引或外部检索服务；无命中时不生成自由答案 |
+| `app/main.py` | 创建 FastAPI 应用，定义 Pydantic 模型，提供静态资源、API 路由、统一成功/错误信封及异常响应 | JSON 请求体最大 1 MB；未知异常只返回通用 500，不外泄堆栈；健康与初始化接口呈现真实 Harness 摘要 |
+| `app/agent.py` | 角色预检、意图选择、运单号提取、检索、工具编排、可选模型增强、安全审查 | 工具先于模型执行；模型不能自行选择 SQL、调用写接口或绕过业务规则 |
+| `app/store.py` | 使用标准库 `sqlite3` 建表和读写，处理种子数据、按运单授权、事件去重、草稿/分派/回复/接管、指标、快照与审计 | 所有关键权限和业务约束在服务端执行；当前为演示级单进程文件持久化 |
+| `app/knowledge.py` | 启动时读取知识 JSON，生成检索字段，计算透明词法得分并返回证据 | 没有 Embedding、向量索引或外部检索服务；无命中时不生成自由答案 |
 | `knowledge/documents.json` | 8 篇合成业务知识，含 `id`、`title`、`content`、`source`、`evidence`、`keywords` | `source` 和 `logistics-fXX` 指向本仓库合成调研资料 |
 | `public/index.html` | 智能体、工作台、指标、审计四个视图及业务表单 | 仅提供交互和入口控制，不能替代后端鉴权 |
 | `public/app.js` | 同源 API 请求、角色切换、渲染、表单提交、引用和轨迹展示 | 动态文本进行 HTML 转义或使用 `textContent`；角色保存在 `localStorage` |
 | `public/styles.css` | 页面样式 | 无外部前端资源依赖 |
-| `tests/app.test.js` | 使用真实 HTTP 应用和临时 SQLite 数据库执行业务测试 | 模型测试使用本地模拟 HTTP 服务，覆盖 Ollama 原生与 OpenAI 兼容协议 |
-| `Dockerfile` | 安装锁定生产依赖，复制源码、前端和知识库，启动单进程 | 默认数据目录在 `/tmp/logistics-agent-data`，持久化需挂载卷 |
+| `scripts/run_harness.py` | 环境自检，编排阶段 1～3，汇总退出状态和报告 | 测试数量与结果来自当次执行，不在静态文档中预写 |
+| `tests/test_stage1.py` | 验证真实接口、统一信封、权限边界和知识检索等基础行为 | 属于 Harness 阶段 1 |
+| `tests/test_stage2.py` | 验证过期数据、高风险接管、人工签核、禁止外发、快照与恢复等业务红线 | 属于 Harness 阶段 2 |
+| `tests/test_stage3.py` | 验证 Ollama 原生协议、OpenAI 兼容协议、故障降级与违规输出拦截 | 属于 Harness 阶段 3；不依赖外部密钥 |
+| `Dockerfile` | 基于 `python:3.11-slim` 安装运行依赖并启动 Uvicorn | 默认数据目录在 `/tmp/logistics-agent-data`，持久化需挂载卷 |
 
 ### 2.2 六项 Agent 能力的真实映射
 
-“工具”是 `agent.js` 对后端方法的受限编排，不是模型通过 function calling 自主发起的调用。
+“工具”是 `app/agent.py` 对后端能力的受限编排，不是模型通过 function calling 自主发起的调用。
 
 | 能力名 | 实际后端行为 | 是否写入业务表 |
 |---|---|---|
-| `list_shipments` | `Store.listShipments(role)`，联查 `grants` | 否 |
-| `get_shipment` | `Store.getShipment(id, role)`，返回当前聚合或只读快照 | 否 |
-| `get_metrics` | `Store.metrics(role)`，仅统计当前角色授权样本 | 否 |
-| `draft_reply` | `Store.draftReply(id, role)`，执行新鲜度、证据和接管校验 | 写审计；不写入已确认回复，不外发 |
-| `suggest_assignment` | 先调用 `get_shipment`，正常时构造内存建议；异常/过期/只读时停止建议 | 否；只有独立的分派确认 API 才写入 |
-| `search_knowledge` | 使用本次 `KnowledgeBase.search` 的召回结果作为工具结果 | 否 |
+| `list_shipments` | 查询当前角色在 `grants` 中获授权的运单 | 否 |
+| `get_shipment` | 按角色和运单授权返回当前聚合或只读快照 | 否 |
+| `get_metrics` | 仅统计当前角色授权样本的分离指标 | 否 |
+| `draft_reply` | 执行新鲜度、证据和接管校验后生成草稿 | 写审计；不写入已确认回复，不外发 |
+| `suggest_assignment` | 先读取授权运单，正常时构造内存建议；异常、过期或只读时停止建议 | 否；只有独立的分派确认 API 才写入 |
+| `search_knowledge` | 使用本次知识检索的召回结果作为工具结果 | 否 |
 
 缺少运单号时，轨迹中的 `clarify_shipment` 只是澄清标记，不是新增业务工具，也不会猜测一条运单。
 
@@ -82,16 +87,15 @@ flowchart TB
 
 ### 3.1 初始化与文件生命周期
 
-1. `createApplication` 按 `options.dataDir`、环境变量 `DATA_DIR`、当前工作目录下 `data` 的优先级确定目录。
-2. `Store.create` 创建目录并初始化 sql.js WASM 运行时。
-3. 若 `logistics.sqlite` 存在则读取；否则创建空数据库。
-4. `CREATE TABLE IF NOT EXISTS` 幂等建表，开启外键，并初始化 `meta.tms_available=true`。
-5. 只有运单表为空时才写入 4 条合成运单、12 条事件、授权和初始快照；已有数据不会被种子覆盖。
-6. 每次 `persist()` 将内存数据库完整导出并覆盖写入同一个 SQLite 文件。
+1. 应用按显式数据目录配置、环境变量 `DATA_DIR`、当前工作目录下 `data` 的优先级确定存储位置。
+2. `app/store.py` 使用 Python 标准库 `sqlite3` 打开或创建 `logistics.sqlite`。
+3. 通过 `CREATE TABLE IF NOT EXISTS` 幂等建表，开启外键，并初始化 `meta.tms_available=true`。
+4. 只有运单表为空时才写入 4 条合成运单、12 条事件、授权和初始快照；已有数据不会被种子覆盖。
+5. 业务写入直接持久化到 SQLite 文件，查询从同一数据库读取当前状态。
 
 本地默认从 `logistics-agent/` 启动，因此文件通常位于 `logistics-agent/data/logistics.sqlite`。Docker 中默认位于 `/tmp/logistics-agent-data/logistics.sqlite`。
 
-这不是生产级存储方案：当前实现为单进程，使用同步整库导出覆盖文件，没有 WAL、迁移框架、备份策略或多实例写入协调；多步写入也没有显式事务包裹，进程异常可能留下部分完成状态。
+这是面向合成演示的单文件存储：不提供独立数据库服务、多实例写入协调、生产备份恢复或高可用能力，不能据文件可持久化就推断其满足生产容灾要求。
 
 ### 3.2 数据表
 
@@ -121,7 +125,7 @@ flowchart TB
 
 ### 3.4 新鲜度与指标计算
 
-- 刷新周期固定为 **5 分钟**。`Date.now() - data_updated_at > 5 分钟` 时，`is_stale=true`。
+- 刷新周期固定为 **5 分钟**。当前时间与 `data_updated_at` 相差超过 5 分钟时，`is_stale=true`。
 - 待刷新状态不妨碍带警示查询，但自动草稿返回 `DATA_STALE`；人工确认使用过期数据的回复时，文本必须包含“待刷新”或“可能滞后”。
 - 到货指标只统计授权范围内有 `arrived_at` 的运单；`arrived_at <= planned_arrival_at` 计为到货准时。
 - 回执指标使用相同的已到货样本作为分母；有回执且 `receipt_uploaded_at - arrived_at <= 24 小时` 计为及时。
@@ -135,22 +139,23 @@ flowchart TB
 sequenceDiagram
     actor U as 用户
     participant B as 浏览器 app.js
-    participant H as app.js HTTP 路由
-    participant A as agent.js
+    participant F as app/main.py FastAPI 路由
+    participant A as app/agent.py
     participant S as Store
     participant K as KnowledgeBase
     participant M as Ollama / OpenAI 兼容模型（可选）
 
     U->>B: 输入 role + message
-    B->>H: POST /api/agent/chat
-    H->>A: runAgent(store, body, knowledge)
-    A->>S: assertRole(role)
+    B->>F: POST /api/agent/chat
+    F->>F: Pydantic 校验与角色解析
+    F->>A: 执行单轮受限任务
+    A->>S: 校验角色
     A->>A: 创建 run_id，选择 intent，提取 YC 运单号
     A->>K: search(message, 知识问题取 3，其余取 2)
     K-->>A: 文档、得分、命中词元、source、evidence
 
     alt 列表 / 指标 / 有运单号的查单或草稿
-        A->>S: 调用对应授权方法
+        A->>S: 调用对应授权能力
         S-->>A: 结构化工具结果或业务错误
     else 分派建议
         A->>S: get_shipment(shipmentId, role)
@@ -180,8 +185,8 @@ sequenceDiagram
         A->>A: model_status=not_configured 或 skipped
     end
 
-    A-->>H: run_id / answer / citations / trace / model_status 等
-    H-->>B: 统一成功信封
+    A-->>F: run_id / answer / citations / trace / model_status 等
+    F-->>B: 统一成功信封
     B-->>U: 展示答复、证据、模式与可展开执行轨迹
 ```
 
@@ -189,7 +194,7 @@ sequenceDiagram
 
 ### 4.2 意图与工具选择
 
-`selectIntent` 是确定性的关键词规则，优先级如下：
+意图选择使用确定性的关键词规则，优先级如下：
 
 1. 不含运单号且含指标、准时率、及时率或回执率：`metrics`。
 2. 含列表、哪些运单或全部运单：`list`。
@@ -202,7 +207,7 @@ sequenceDiagram
 
 ### 4.3 词法检索算法
 
-`knowledge.js` 的检索过程完全在本地完成：
+`app/knowledge.py` 的检索过程完全在本地完成：
 
 1. 转小写、合并空白，并移除固定提问停用词。
 2. 提取英文、数字和带连接符的词元，例如 `GPS`、`TMS`、`f44`。
@@ -231,7 +236,7 @@ sequenceDiagram
 
 ### 4.5 模型接入与输出状态
 
-模型通过以下**进程环境变量**配置；应用没有 `.env` 加载器：
+模型通过以下**进程环境变量**配置；应用没有 `.env` 加载器，`.env.example` 不会被自动加载：
 
 | 变量 | 当前行为 |
 |---|---|
@@ -279,7 +284,7 @@ Ollama 的 `think:false` 用于关闭长推理，避免推理耗尽 token 预算
 | 查看运单审计 | 否 | 否 | 是 | 是 | 否 | 否 |
 | 模拟 TMS 中断 / 恢复 | 否 | 否 | 否 | 否 | 是 | 否 |
 
-有运单权限的角色可以请求查单或分派**建议**，但这不等于获得草稿、回复或分派写入权限。实际写操作仍由 `Store.assertAnyRole` 和 `Store.assertAccess` 双重校验。
+有运单权限的角色可以请求查单或分派**建议**，但这不等于获得草稿、回复或分派写入权限。实际写操作仍由服务端同时校验角色权限与运单授权。
 
 ### 5.2 人工接管与签核
 
@@ -313,7 +318,7 @@ GET 的 `role` 查询参数和 POST body 中的 `role` 仅用于切换合成人�
 | 模拟 TMS 中断 | 工程师切换前先保存全部运单快照；详情只返回带采集时间的只读快照 | 原人工流程继续；恢复开关只改变模拟状态，不代表真实接口重连 |
 | 中断且无对应快照 | 详情返回 `SYSTEM_UNAVAILABLE` | 继续人工流程，不伪造当前状态 |
 | 中断期间写事件、草稿、回复或分派 | 返回 `SYSTEM_UNAVAILABLE`，不写伪实时数据 | 恢复后补录；人工接管和审计查询仍按自身权限可用 |
-| 恢复后重复补录 | `events.id` 使用 `INSERT OR IGNORE`，返回 `duplicate=true` | 同一业务事件编号只保留一条，不重复生成待办 |
+| 恢复后重复补录 | 按业务事件编号执行幂等写入，返回 `duplicate=true` | 同一业务事件编号只保留一条，不重复生成待办 |
 | 非法 JSON / 参数 / 越权 / 不存在资源 | 返回稳定业务错误码和对应 HTTP 状态 | 客户端可根据 `error.code` 展示可诊断提示 |
 | 未知服务端异常 | 返回通用 `INTERNAL_ERROR`，不向客户端泄露堆栈 | 启动错误打印简要消息；当前没有结构化生产日志与告警系统 |
 
@@ -329,13 +334,15 @@ TMS 中断是完全本地的故障模拟，不会向真实 TMS 发请求。恢�
 - JSON 响应设置 `Cache-Control: no-store`；静态文件仅允许白名单中的 `/`、`/index.html`、`/app.js`、`/styles.css`。
 - GET 角色来自 `?role=`，省略为 `dispatcher`；POST 角色来自 JSON body。
 - 请求体最大 1 MB；非法 JSON 为 `INVALID_JSON`，超限为 `PAYLOAD_TOO_LARGE`。
+- `/api/health`、`/api/bootstrap` 和 `/api/harness/status` 中的 Harness 信息来自实际状态或报告，不使用静态通过结论。
 
 ### 7.2 路由与字段
 
 | 方法与路径 | 主要输入 | 输出 / 权限要点 |
 |---|---|---|
-| `GET /api/health` | 无 | `status`、服务名、数据库、Node 版本、模型是否已配置、知识文档数、时间；不验证模型连通性 |
-| `GET /api/bootstrap` | `role` | 合法角色；返回角色字典、授权运单、指标、事件类型、TMS 状态、Agent 模式、知识统计和六项能力 |
+| `GET /api/health` | 无 | `status`、服务名、数据库、Python 版本、模型是否已配置、知识文档数、真实 Harness 摘要和时间；不验证模型连通性 |
+| `GET /api/bootstrap` | `role` | 合法角色；返回角色字典、授权运单、指标、事件类型、TMS 状态、Agent 模式、知识统计、六项能力和真实 Harness 摘要 |
+| `GET /api/harness/status` | 无 | 返回当前 Harness 状态与实测摘要，供页面和调用方核对质量验证状态 |
 | `GET /api/knowledge/search` | `role`、非空 `q`，最长 200 字 | 合法角色；最多 3 条匹配、得分、命中词元、证据及知识统计 |
 | `POST /api/agent/chat` | `role`、非空 `message`，最长 1000 字 | 按意图执行；返回 `run_id`、`intent`、`answer`、`citations`、`trace`、`model_status`、`requires_confirmation`、`external_sent=false` 等 |
 | `POST /api/system/tms` | `role=engineer`、布尔 `available` | 模拟中断/恢复，返回状态、只读标记和切换时间 |
@@ -368,14 +375,23 @@ TMS 中断是完全本地的故障模拟，不会向真实 TMS 发请求。恢�
 
 ## 8. 部署
 
-### 8.1 本地 Node 进程
+### 8.1 本地 Python 进程
+
+从仓库根目录执行：
 
 ```powershell
 Set-Location .\logistics-agent
-npm ci
-$env:PORT = "8000"                 # 可选，默认即为 8000
-$env:DATA_DIR = ".\data"          # 可选，默认也是当前工作目录下 data
-npm start
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+开发环境增加依赖安装与自动重载：
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 可选模型变量必须在同一进程环境中设置：
@@ -386,10 +402,10 @@ $env:MODEL_BASE_URL = "http://127.0.0.1:11434"
 $env:MODEL_NAME = "qwen3.5:4b"
 $env:MODEL_TIMEOUT_MS = "90000"
 Remove-Item Env:MODEL_API_KEY -ErrorAction SilentlyContinue
-npm start
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-`.env.example` 是说明文件，应用不会自动加载 `.env`。健康检查为 `GET /api/health`；它报告配置是否齐全，不证明模型实际可用。
+`.env.example` 是说明文件，应用不会自动加载 `.env`。健康检查为 `GET /api/health`；它报告模型配置是否齐全，不证明模型实际可用。Harness 摘要可通过健康、初始化或独立状态接口核对，完整结果以 `reports/harness-latest.md` 的实测结果为准。
 
 ### 8.2 Docker
 
@@ -400,7 +416,7 @@ docker build -t yuanchuan-logistics-agent .\logistics-agent
 docker run --rm -p 8000:8000 -v logistics-agent-data:/tmp/logistics-agent-data yuanchuan-logistics-agent
 ```
 
-构建上下文只需 `logistics-agent/`。镜像复制 `src`、`public`、`knowledge` 和依赖锁文件；**知识文档已经进入镜像**。`.dockerignore` 排除本地 `node_modules`、`data`、`.env` 和覆盖率产物。
+镜像基于 `python:3.11-slim`，使用 Uvicorn 监听 `0.0.0.0:8000`。默认数据目录为 `/tmp/logistics-agent-data`，挂载卷用于保留容器删除后的演示数据。
 
 Windows Docker Desktop 连接宿主机 Ollama 的完整示例：
 
@@ -416,49 +432,50 @@ docker run --rm -p 8000:8000 `
 
 `host.docker.internal` 不是应用自动发现机制；宿主机 Ollama 必须监听并允许容器网络连接。容器内的 `127.0.0.1` 只指向容器自身。未配置模型时容器运行规则模式；配置后无法连通时会按任务明确降级。
 
-当前 Dockerfile 没有生产编排、副本、TLS、认证、备份、迁移或 `HEALTHCHECK` 定义。挂载卷只解决文件随容器删除而丢失的问题，不会把单文件存储升级为高可用数据库。
+当前容器方案没有生产编排、副本、TLS、认证、备份或数据库迁移定义。挂载卷只解决文件随容器删除而丢失的问题，不会把单文件存储升级为高可用数据库。
 
-## 9. 测试与可验证行为
+## 9. Harness 与可验证行为
+
+在 `logistics-agent/` 目录、已激活的虚拟环境中执行：
 
 ```powershell
-Set-Location .\logistics-agent
-npm test
-npm run test:coverage
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python scripts/run_harness.py
 ```
 
-当前 `npm test` 为 **14/14 通过**：1 个顺序执行的父测试和 13 个子测试。覆盖：
+### 9.1 验证分层
 
-1. 健康检查与首页；
-2. 授权列表和运单聚合工具；
-3. 本地知识检索、原始证据和 RAG 轨迹；
-4. 正常草稿与禁止自动外发；
-5. 过期数据拒绝建议；
-6. 角色和运单越权；
-7. 高风险接管与事件去重；
-8. 分派字段和人工确认；
-9. 接管后的回复签核仍不外发；
-10. TMS 中断只读快照、拒绝写入和恢复；
-11. 到货/回执分离统计且不判定验收；
-12. 审计中的版本、建议、修正和签核人；
-13. 真实本地 HTTP OpenAI 兼容协议、Ollama 原生 `/api/chat`、`think:false`、输出上限、知识上下文及违规模型输出降级。
+| 顺序 | 内容 | 对应文件 / 产物 | 目的 |
+|---|---|---|---|
+| 前置 | 环境自检 | `scripts/run_harness.py` | 在业务测试前暴露运行环境、依赖或本地资源问题 |
+| 阶段 1 | 接口与检索 | `tests/test_stage1.py` | 验证健康与初始化接口、统一信封、知识检索、引用和基础授权行为 |
+| 阶段 2 | 业务红线 | `tests/test_stage2.py` | 验证过期拦截、按运单授权、人工接管、确认分派、回复签核不外发、快照恢复与事件去重 |
+| 阶段 3 | 模型协议与安全 | `tests/test_stage3.py` | 验证 Ollama 原生 `/api/chat`、`think:false`、OpenAI 兼容协议、故障降级及越界文本拦截 |
+| 汇总 | 实测报告 | `reports/harness-latest.json`、`reports/harness-latest.md` | 分别支持机器读取和人工复核 |
 
-测试数据库位于系统临时目录并在结束后清理，测试服务使用随机空闲端口。测试会隔离并恢复调用者的模型环境变量，避免基础用例意外调用真实模型。
+模型协议与安全测试使用本地模拟服务，不依赖外部密钥。Harness 的技术通过状态不等于真实业务验收，也不证明模型在真实外部服务上可用。
 
-最新 `npm run test:coverage` 实测 **14/14 通过**，总体**行覆盖率 97.13%**、**函数覆盖率 100%**。真实本地 `qwen3.5:4b` 联调和浏览器 UI 验证也均已通过。以上是本地自动化、真实模型联调与人工 UI 验证记录，**不代表 CI 已运行**，也不构成业务验收达标。
+**测试数量、各阶段结果和失败详情以 `reports/harness-latest.md` 的实测结果为准。** 本文不保存静态测试结论。
 
-## 10. 设计取舍与后续边界
+### 9.2 CI 与运行状态
+
+CI 在 **Python 3.11** 和 **Python 3.12** 环境执行同一 Harness 入口，以验证两个受支持版本下的行为。`/api/health` 和 `/api/bootstrap` 返回真实 Harness 摘要，`GET /api/harness/status` 提供独立查询入口。接口中的摘要用于展示当前已知状态，完整证据仍以报告文件和当次 CI 执行记录为准。
+
+## 10. 设计取舍与边界
 
 | 取舍 | 当前收益 | 明确代价 / 不应误读为 |
 |---|---|---|
-| Node 原生 HTTP | 依赖少、部署直接、与现有实现一致 | 没有框架级认证、校验、OpenAPI、中间件和生产治理能力 |
-| sql.js / SQLite 文件 | 无原生编译依赖，跨平台演示方便，数据可落盘 | 整库同步覆盖写入，不适合多实例、高并发或生产容灾 |
-| 原生 HTML/CSS/JS | 无前端构建链，克隆后即可运行 | 状态与组件能力较简单，不是大型前端工程方案 |
+| FastAPI + Pydantic | 路由与数据契约清晰，统一校验和错误响应，便于接口验证 | 框架能力不等于已经具备生产认证、权限同步、传输安全和治理能力 |
+| 标准库 `sqlite3` + SQLite 文件 | 无独立数据库服务，部署直接，数据可落盘 | 不适合多实例、高并发或生产容灾，不能替代备份、迁移和运维策略 |
+| 原生 HTML/CSS/JS | 无前端构建链，安装后端依赖即可运行 | 状态与组件能力较简单，不是大型前端工程方案 |
 | 规则意图 + 确定性工具 | 行为可解释、易测试，权限和风险规则不会被模型绕过 | 不理解任意表达，不支持开放式规划、多轮记忆或自主工具调用 |
 | 本地关键词 + 中文二元词元 RAG | 小规模语料下透明、零外部服务、可展示得分和证据 | 不是语义向量检索；同义表达、召回质量和大规模语料能力有限 |
 | 可选模型只做表达增强 | 无模型仍可运行；失败时有可追溯规则答复 | 模型配置不等于成功，有限文本审查不等于完整安全 |
 | 角色参数 + `grants` | 能真实演示后端角色检查和按运单数据过滤 | 不是认证系统，调用者可以伪造演示角色参数 |
 | 只读快照 + 业务编号去重 | 可演示故障披露和恢复补录的基本机制 | 没有真实 TMS 连接、自动补拉、完整冲突解决或多版本快照历史 |
 | 人工确认后仍不外发 | 清晰控制合成 MVP 的副作用 | 不包含真实客户通知闭环，不能声称已自动回复客户 |
+| Harness 分阶段验证 + 双版本 CI | 环境、接口、业务红线和模型安全使用同一可复现入口，报告可核对 | 技术测试不构成业务验收；结果必须以实测报告和 CI 记录为准 |
 | 分离指标但不做验收 | 避免把到货、回执和目标口径混为一谈 | 4 条样本不构成业务基线，15 分钟和误报率目标没有被验证 |
 
-生产化前至少需要真实身份认证与授权同步、传输安全、真实 TMS/GPS 接口、事务和迁移、备份恢复、结构化日志、模型与提示注入防护、隐私与留存策略、外发审批/通道、可固定指标口径及业务验收。这些均是待办边界，不是当前已实现能力。
+真实业务使用前至少需要真实身份认证与授权同步、传输安全、真实 TMS/GPS 接口、事务和迁移、备份恢复、结构化日志、模型与提示注入防护、隐私与留存策略、外发审批/通道、可固定指标口径及业务验收。这些是当前系统边界，不是已实现能力。

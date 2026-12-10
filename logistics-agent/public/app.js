@@ -68,7 +68,9 @@ function renderSystem() { // 渲染 TMS 可用状态和智能体运行模式。
   byId("system-status").className = `status-pill ${available ? "online" : "offline"}`; // 使用绿色或红色状态徽标。
   byId("tms-toggle").textContent = available ? "模拟 TMS 中断" : "恢复 TMS 接口"; // 根据当前状态显示相反操作。
   byId("agent-mode").textContent = state.bootstrap.agent_mode_label; // 如实展示大模型已配置或规则演示模式。
-  byId("knowledge-stats").textContent = `${state.bootstrap.knowledge.documents} 篇知识文档 · ${state.bootstrap.knowledge.method} · ${state.bootstrap.agent_capabilities.length} 个后端工具`; // 展示真实知识规模和工具数量。
+  const harness = state.bootstrap.harness || { status: "not_run", passed: 0, failed: 0 }; // 读取后端生成的真实 Harness 报告摘要。
+  const harnessText = harness.status === "not_run" ? "Harness 未运行" : `Harness ${harness.passed} 通过 / ${harness.failed} 失败`; // 不把静态页面标签当作测试结果。
+  byId("knowledge-stats").textContent = `FastAPI · ${state.bootstrap.knowledge.documents} 篇知识文档 · ${state.bootstrap.agent_capabilities.length} 个后端工具 · ${harnessText}`; // 展示真实技术栈、知识规模和回归结果。
 } // 结束系统状态渲染函数。
 
 function renderMetrics() { // 渲染分离指标和统计口径说明。

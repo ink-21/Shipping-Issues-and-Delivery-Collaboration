@@ -1,20 +1,16 @@
-# 使用与目标运行环境一致的 Node.js 20 精简镜像。
-FROM node:20-alpine
-# 将容器工作目录固定为应用目录。
+# 使用可复现的 Python 3.11 精简运行环境。
+FROM python:3.11-slim
+# 禁止生成字节码并让日志立即输出到容器 stdout。
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/tmp/logistics-agent-data
 WORKDIR /app
-# 先复制依赖清单以复用 Docker 构建缓存。
-COPY package.json package-lock.json ./
-# 仅安装锁文件指定的生产依赖并清理 npm 缓存。
-RUN npm ci --omit=dev && npm cache clean --force
-# 复制应用源码、静态页面与测试之外所需的运行文件。
-COPY src ./src
-# 复制带来源证据编号的本地检索知识库。
+# 先复制锁定依赖以复用 Docker 构建缓存。
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+# 复制 FastAPI 应用、本地知识和同源前端。
+COPY app ./app
 COPY knowledge ./knowledge
-# 复制浏览器端静态资源。
 COPY public ./public
-# 声明容器对外提供服务的端口。
+COPY reports ./reports
 EXPOSE 8000
-# 将 SQLite 文件定向到容器可写的临时目录。
-ENV DATA_DIR=/tmp/logistics-agent-data
-# 以前台方式启动单个 Node.js Web 进程。
-CMD ["node", "src/server.js"]
+# 使用 Uvicorn 启动生产 ASGI 应用。
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

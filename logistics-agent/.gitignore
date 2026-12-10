@@ -1,10 +1,13 @@
-# 忽略本地依赖目录，避免把宿主平台文件带入部署包。
-node_modules/
-# 忽略本地 SQLite 数据库，演示数据由初始化逻辑生成。
+# Python 虚拟环境与字节码
+.venv/
+__pycache__/
+*.py[cod]
+# 测试和覆盖率缓存
+.pytest_cache/
+.coverage
+htmlcov/
+# 本地 SQLite 数据与日志
 data/
-# 忽略部署构建产物，部署时由远程构建重新生成。
-dist/
-# 忽略本地日志文件，避免泄露运行信息。
 *.log
-# 忽略本地环境变量文件，避免提交密钥。
+# 本地密钥配置
 .env
