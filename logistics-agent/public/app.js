@@ -1,4 +1,4 @@
-const state = { role: localStorage.getItem("logistics-role") || "dispatcher", bootstrap: null, current: null, toastTimer: null }; // 保存当前角色、初始化数据、选中运单和消息计时器。
+const state = { role: "dispatcher", bootstrap: null, current: null, toastTimer: null }; // 固定以现场调度员身份运行，并保存初始化数据、选中运单和消息计时器。
 const byId = (id) => document.getElementById(id); // 提供简短的 DOM 元素查询入口。
 
 function escapeHtml(value) { // 转义动态文本，防止异常描述或回复内容注入 HTML。
@@ -55,9 +55,7 @@ function switchDetailTab(name) { // 切换证据链、回复分派和人工接�
   document.querySelectorAll(".detail-tab-panel").forEach((panel) => panel.classList.toggle("active", panel.id === `detail-tab-${name}`)); // 仅显示目标详情分区。
 } // 结束详情标签切换函数。
 
-function renderRoles() { // 根据初始化数据渲染角色选择器和角色相关入口。
-  byId("role-select").innerHTML = state.bootstrap.roles.map((role) => `<option value="${role.id}">${escapeHtml(role.name)} · ${escapeHtml(role.title)}</option>`).join(""); // 使用角色字典创建下拉选项。
-  byId("role-select").value = state.role; // 恢复当前选中的演示角色。
+function renderRoles() { // 根据固定身份渲染角色相关入口。
   byId("audit-nav").classList.toggle("hidden", !["manager", "compliance"].includes(state.role)); // 无审计权限时隐藏审计导航。
   byId("tms-toggle").classList.toggle("hidden", state.role !== "engineer"); // 仅工程师显示 TMS 状态模拟按钮。
 } // 结束角色渲染函数。
@@ -320,13 +318,6 @@ async function toggleSystem() { // 切换 TMS 中断和恢复以验证只读快�
 } // 结束 TMS 状态切换函数。
 
 function bindEvents() { // 集中绑定所有静态页面交互，避免重复绑定。
-  byId("role-select").addEventListener("change", async (event) => { // 监听演示角色切换。
-    state.role = event.target.value; // 更新当前角色。
-    localStorage.setItem("logistics-role", state.role); // 在本地保存角色选择方便刷新恢复。
-    state.current = null; // 清除上一角色的运单详情。
-    switchView("assistant"); // 切换角色后回到智能体首屏。
-    try { await loadBootstrap(); } catch (error) { showError(error); } // 重新获取新角色授权数据并显示错误。
-  }); // 结束角色切换监听。
   document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => switchView(item.dataset.view))); // 绑定主导航视图切换。
   document.querySelectorAll(".detail-tab").forEach((tab) => tab.addEventListener("click", () => switchDetailTab(tab.dataset.detailTab))); // 绑定详情标签切换。
   byId("shipment-search").addEventListener("input", renderShipmentList); // 输入搜索词时即时过滤运单。
