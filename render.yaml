@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: yuanchuan-logistics-agent
+    runtime: docker
+    dockerfilePath: ./logistics-agent/Dockerfile
+    dockerContext: ./logistics-agent
+    plan: free
+    envVars:
+      - key: DATA_DIR
+        value: /tmp/logistics-agent-data
+      - key: PYTHONDONTWRITEBYTECODE
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+    healthCheckPath: /api/health

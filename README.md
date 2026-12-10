@@ -233,6 +233,7 @@ docker run --rm -p 8000:8000 `
 ├── 流程图.html                              # 静态 SVG 流程图
 ├── 远川物流-一票货的最后一公里-四份可核对资料 02.html
 ├── 各类成本、报价与 ROI 测算材料             # 保留原有 CSV / XLSX 文件
+├── render.yaml                             # Render 免费一键部署蓝图
 ├── README.md
 └── LICENSE
 ```
@@ -303,15 +304,23 @@ docker run --rm -p 8000:8000 `
 - MVP 的角色参数只是演示机制，**没有生产认证、账号体系或安全会话**；不应直接暴露到公网承载真实业务。
 - 当前没有真实 TMS/GPS 对接、自动外发、车辆控制、结算扣罚、向量数据库、高可用或生产级审计保留策略。模型输出审查是有限规则兜底，不等同于完整安全保证。
 - Harness 报告反映当次技术验证结果，不等于真实业务验收；测试数量和结果以 `reports/harness-latest.md` 的实测结果为准。
-- 本仓库没有可声称的公网动态应用地址或生产部署验收记录。
+- 在线演示地址（Render 免费档，FastAPI + Harness 版）：**https://shipping-issues-and-delivery.onrender.com**
 
-## 静态资料归档
+## 部署（FastAPI + Harness）
 
-原有静态归档站链接保留如下：
+动态应用 `logistics-agent/` 是 **FastAPI + Uvicorn** 服务，质量由 **Harness** 三阶段验证保证；本机 / Docker 启动见上文「快速启动」与「Docker」。部署后可用 `GET /api/health`（返回服务、数据库、模型配置、知识文档数量与真实 Harness 摘要）和 `GET /api/harness/status` 自检。
 
-**https://37lavmu0hnn7fn3vhzt.traesite.cn**
+### 免费公网部署
 
-它是调研材料的**静态归档站，不是 `logistics-agent/` 动态应用**，不因此获得本 MVP 的 API、SQLite、Agent 或模型能力。链接可访问性与可见性以原托管平台当前状态为准。
+- **已部署（Render 免费档，Docker）**：**https://shipping-issues-and-delivery.onrender.com**，Root Directory 为 `logistics-agent/`，Dockerfile 为 `./Dockerfile`。免费实例空闲后会休眠，首次访问需等待唤醒。
+- **Render Blueprint**：仓库根目录已提供 [`render.yaml`](render.yaml)，可在 Render 控制台选择「New + → Blueprint」指向本仓库重建服务。
+- **Hugging Face Spaces（Docker SDK，免费）**：新建 Space 选择 `Docker`，关联本仓库的 `logistics-agent/`（其下已提供 Dockerfile），部署后得到 `https://<用户名>-<空间名>.hf.space`。
+
+线上自检（2026-12-10 实测）：`/api/health` 返回 `framework=FastAPI`、`python=3.11.18`、`knowledge_documents=8`，`harness=passed 15/15`（阶段 5/6/4 全通过）；`/`、`/api/shipments/YC-DEMO-001`、`/api/knowledge/search`、`/api/agent/chat` 均返回 200。线上未配置本地大模型，Agent 以规则演示模式运行。
+
+### 静态资料归档（与动态应用无关）
+
+调研材料的静态归档站仍保留：**https://37lavmu0hnn7fn3vhzt.traesite.cn** —— 它只托管 HTML 调研资料，不具备本 MVP 的 API、SQLite、Agent 或模型能力，也不作为 FastAPI 应用的部署地址。
 
 ## License
 
