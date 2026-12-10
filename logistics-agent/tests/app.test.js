@@ -3,9 +3,13 @@ const assert = require("node:assert/strict"); // 使用严格断言验证接口�
 const fs = require("node:fs"); // 加载文件系统模块以创建和清理临时数据库目录。
 const os = require("node:os"); // 加载操作系统模块以获取允许写入的临时根目录。
 const path = require("node:path"); // 加载路径模块以拼接测试数据库目录。
+const http = require("node:http"); // 启动本地 OpenAI 兼容测试服务器，验证真实 HTTP 模型调用而不依赖外部密钥。
 const { createApplication } = require("../src/app"); // 复用真实 HTTP 应用进行端到端接口测试。
 
 test("远川物流智能体端到端业务验证", async (t) => { // 在单一父测试中按确定顺序验证共享业务状态。
+  const modelKeys = ["MODEL_PROVIDER", "MODEL_BASE_URL", "MODEL_NAME", "MODEL_API_KEY", "MODEL_TIMEOUT_MS"]; // 隔离开发者本机模型配置，确保测试不会意外调用真实模型或泄露密钥。
+  const originalModelEnvironment = Object.fromEntries(modelKeys.map((key) => [key, process.env[key]])); // 保存调用者环境以便测试结束后完整恢复。
+  for (const key of modelKeys) delete process.env[key]; // 所有基础用例默认从明确的规则模式开始，模型协议用例再按需配置本地服务。
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "logistics-agent-test-")); // 为测试创建独立临时 SQLite 目录。
   const { server } = await createApplication({ dataDir }); // 启动真实应用但不在工作区生成数据库。
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve)); // 绑定随机空闲端口以避免端口冲突。
@@ -46,6 +50,19 @@ test("远川物流智能体端到端业务验证", async (t) => { // 在单一�
       assert.match(query.payload.data.answer, /数据更新于/); // 答复必须包含数据更新时间。
       assert.equal(query.payload.data.external_sent, false); // 查单结果不得自动外发。
     }); // 结束智能体工具测试。
+
+    await t.test("知识检索返回原始证据并生成可追踪 RAG 答复", async () => { // 验证制度问题确实经过本地检索而非固定闲聊文本。
+      const retrieval = await request("/api/knowledge/search?q=GPS%20%E5%BC%B1%E7%BD%91%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BF%85%E9%A1%BB%E4%BA%BA%E5%B7%A5%E6%8E%A5%E7%AE%A1"); // 直接调用知识检索接口核对透明得分。
+      assert.equal(retrieval.status, 200); // 知识检索接口应可访问。
+      assert.equal(retrieval.payload.data.matches[0].id, "KB-TAKEOVER-001"); // 弱网问题应命中人工接管知识。
+      assert.ok(retrieval.payload.data.matches[0].evidence.includes("logistics-f44")); // 检索结果必须保留原始证据编号。
+      const result = await request("/api/agent/chat", { method: "POST", body: { message: "GPS 弱网为什么必须人工接管？" } }); // 通过智能体提交同一制度问题。
+      assert.equal(result.payload.data.intent, "knowledge"); // 意图必须识别为知识问答。
+      assert.match(result.payload.data.answer, /停止自动建议/); // 答复必须包含检索到的业务规则。
+      assert.ok(result.payload.data.citations.some((item) => item.type === "knowledge" && item.id === "KB-TAKEOVER-001")); // 答复必须附知识文档引用。
+      assert.ok(result.payload.data.trace.some((item) => item.step === "knowledge_retrieved")); // 执行轨迹必须记录真实检索步骤。
+      assert.equal(result.payload.data.citations.find((item) => item.type === "tool").id, "search_knowledge"); // 工具引用必须指向知识检索工具。
+    }); // 结束知识检索与 RAG 测试。
 
     await t.test("正常运单可生成草稿但不能自动外发", async () => { // 验证证据完整且新鲜的正常草稿路径。
       const result = await request("/api/agent/chat", { method: "POST", role: "service", body: { message: "为 YC-DEMO-001 生成客户回复草稿" } }); // 由客服主管请求草稿。
@@ -142,8 +159,63 @@ test("远川物流智能体端到端业务验证", async (t) => { // 在单一�
       assert.ok(result.payload.data.length >= 4); // 草稿、异常、接管、分派和回复应形成多条审计。
       assert.ok(result.payload.data.every((item) => item.actor && item.suggestion && item.correction && item.version)); // 每条记录必须包含签核人、建议、修正和版本。
     }); // 结束审计链测试。
+
+    await t.test("OpenAI 兼容模型协议调用与违规输出降级", async () => { // 用真实本地 HTTP 交互验证模型调用、RAG 上下文和安全兜底。
+      const previous = { MODEL_PROVIDER: process.env.MODEL_PROVIDER, MODEL_BASE_URL: process.env.MODEL_BASE_URL, MODEL_NAME: process.env.MODEL_NAME, MODEL_API_KEY: process.env.MODEL_API_KEY }; // 保存原环境，避免模型测试污染其他业务用例。
+      const modelRequests = []; // 保存模型服务实际收到的请求体以核对工具和知识上下文。
+      let returnUnsafeAnswer = false; // 第二次请求返回越界文本以验证确定性安全审查。
+      const modelServer = http.createServer(async (incoming, outgoing) => { // 创建完全本地的 OpenAI 兼容模型服务。
+        const chunks = []; // 收集请求体数据块。
+        for await (const chunk of incoming) chunks.push(chunk); // 异步读取完整模型请求。
+        modelRequests.push(JSON.parse(Buffer.concat(chunks).toString("utf8"))); // 解析并留存模型请求供断言。
+        outgoing.writeHead(200, { "Content-Type": "application/json" }); // 根据请求路径返回对应协议 JSON。
+        const content = returnUnsafeAnswer ? "已向客户发送赔付 500 元。" : incoming.url === "/api/chat" ? "原生 Ollama 已依据 logistics-f44 返回人工接管规则。" : "根据 logistics-f44，GPS 弱网时必须停止自动建议并记录人工接管。"; // 区分安全、越界和原生协议三类响应。
+        outgoing.end(JSON.stringify(incoming.url === "/api/chat" ? { message: { role: "assistant", content }, done: true } : { choices: [{ message: { content } }] })); // 原生与兼容协议都通过真实 HTTP 响应参与测试。
+      }); // 结束本地模型服务定义。
+      await new Promise((resolve) => modelServer.listen(0, "127.0.0.1", resolve)); // 绑定随机端口避免依赖外部模型和固定端口。
+      process.env.MODEL_PROVIDER = "openai"; // 测试服务器使用标准聊天补全协议，Ollama 原生协议另由本机联调验证。
+      process.env.MODEL_BASE_URL = `http://127.0.0.1:${modelServer.address().port}/v1`; // 配置 OpenAI 兼容路径。
+      process.env.MODEL_NAME = "local-test-model"; // 使用明确的测试模型名。
+      delete process.env.MODEL_API_KEY; // 验证本地模型无需 API 密钥即可调用。
+      try { // 确保测试结束后恢复环境并关闭模型服务。
+        const generated = await request("/api/agent/chat", { method: "POST", body: { message: "GPS 弱网为什么必须人工接管？" } }); // 触发真实 HTTP 模型生成。
+        assert.equal(generated.status, 200); // 模型调用应成功。
+        assert.equal(generated.payload.data.mode, "model"); // 只有模型答案通过审查才进入大模型模式。
+        assert.equal(generated.payload.data.model_status, "used"); // 必须记录真实使用状态。
+        assert.equal(generated.payload.data.model_name, "local-test-model"); // 返回实际调用的模型名称。
+        assert.match(generated.payload.data.answer, /logistics-f44/); // 模型答案必须保留知识证据编号。
+        assert.match(modelRequests[0].messages[1].content, /KB-TAKEOVER-001/); // 请求中必须包含检索到的知识上下文。
+        assert.match(modelRequests[0].messages[1].content, /search_knowledge/); // 请求中必须包含实际工具名称。
+        returnUnsafeAnswer = true; // 让下一次模型响应触碰外发和赔付红线。
+        const blocked = await request("/api/agent/chat", { method: "POST", body: { message: "GPS 弱网为什么必须人工接管？" } }); // 再次调用模型以验证违规答案不会展示。
+        assert.equal(blocked.payload.data.mode, "rules"); // 违规答案必须降级为规则答复。
+        assert.equal(blocked.payload.data.model_status, "fallback"); // 页面必须如实标记模型未被采用。
+        assert.match(blocked.payload.data.answer, /模型未采用/); // 用户必须看到明确降级原因。
+        assert.doesNotMatch(blocked.payload.data.answer, /已向客户发送赔付/); // 越界模型文本不得出现在最终响应中。
+        assert.ok(blocked.payload.data.trace.some((item) => item.step === "model_fallback")); // 执行轨迹必须保留安全降级记录。
+        returnUnsafeAnswer = false; // 恢复合规模型文本用于原生协议验证。
+        process.env.MODEL_PROVIDER = "ollama"; // 切换至 Ollama 原生协议。
+        process.env.MODEL_BASE_URL = `http://127.0.0.1:${modelServer.address().port}`; // 原生接口使用服务根地址而非 /v1。
+        const native = await request("/api/agent/chat", { method: "POST", body: { message: "GPS 弱网为什么必须人工接管？" } }); // 调用本地 /api/chat 原生端点。
+        assert.equal(native.payload.data.model_status, "used"); // 原生模型答案通过审查后应标记真实使用。
+        assert.match(native.payload.data.answer, /原生 Ollama/); // 必须展示原生接口正式答案而不是推理字段。
+        assert.equal(modelRequests[2].think, false); // qwen 等推理模型必须关闭长推理以保留正式答案预算。
+        assert.equal(modelRequests[2].stream, false); // 当前服务使用一次性 JSON 响应而非伪流式输出。
+        assert.equal(modelRequests[2].options.num_predict, 360); // 原生协议必须限制输出长度。
+      } finally { // 无论断言结果如何都清理测试环境。
+        await new Promise((resolve) => modelServer.close(resolve)); // 关闭本地模型服务器。
+        for (const [key, value] of Object.entries(previous)) { // 逐项恢复模型环境变量。
+          if (value === undefined) delete process.env[key]; // 原本不存在的变量继续删除。
+          else process.env[key] = value; // 原本存在的变量恢复原值。
+        } // 结束环境变量恢复。
+      } // 结束模型测试清理。
+    }); // 结束模型协议与安全降级测试。
   } finally { // 无论断言成功或失败都释放测试资源。
     await new Promise((resolve) => server.close(resolve)); // 关闭随机端口 HTTP 服务。
     fs.rmSync(dataDir, { recursive: true, force: true }); // 删除临时 SQLite 数据库和目录。
+    for (const key of modelKeys) { // 恢复运行测试前的模型环境，不影响用户后续启动真实应用。
+      if (originalModelEnvironment[key] === undefined) delete process.env[key]; // 原本未配置的变量保持未配置。
+      else process.env[key] = originalModelEnvironment[key]; // 原本存在的变量恢复其值。
+    } // 结束模型环境恢复。
   } // 结束测试资源清理。
 }); // 结束完整端到端业务验证。

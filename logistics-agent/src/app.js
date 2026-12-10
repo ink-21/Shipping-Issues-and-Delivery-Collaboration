@@ -3,6 +3,7 @@ const fs = require("node:fs"); // 加载文件系统模块以读取浏览器静�
 const path = require("node:path"); // 加载路径模块以定位 public 目录。
 const { Store, BusinessError, ROLES, EVENT_LABELS } = require("./store"); // 复用数据仓库、业务异常和角色事件定义。
 const { runAgent, modelConfigured } = require("./agent"); // 接入任务型智能体编排和模型配置状态。
+const { KnowledgeBase } = require("./knowledge"); // 接入本地知识检索，为知识接口与智能体提供同源证据。
 
 const publicDir = path.join(__dirname, "..", "public"); // 计算静态页面目录的绝对路径。
 const staticFiles = { "/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css" }; // 使用白名单映射静态资源以阻止路径穿越。
@@ -53,20 +54,28 @@ function serveStatic(response, pathname) { // 按白名单提供静态页面资�
   response.end(content); // 将静态资源发送给浏览器。
 } // 结束静态资源服务函数。
 
-async function handleApi(request, response, url, store) { // 处理所有以 /api 开头的业务请求。
+async function handleApi(request, response, url, store, knowledge) { // 处理所有以 /api 开头的业务请求。
   const method = request.method; // 保存 HTTP 方法用于路由匹配。
   const pathname = url.pathname; // 保存不含查询参数的请求路径。
   const role = url.searchParams.get("role") || "dispatcher"; // 演示环境通过角色参数切换身份，生产环境应由认证令牌决定。
   if (method === "GET" && pathname === "/api/health") { // 匹配部署平台和容器健康检查。
-    sendSuccess(response, { status: "up", service: "远川物流智能体", database: "SQLite", node: process.version, time: new Date().toISOString() }); // 返回进程和数据库基本信息。
+    sendSuccess(response, { status: "up", service: "远川物流智能体", database: "SQLite", node: process.version, agent_model_configured: modelConfigured(), knowledge_documents: knowledge.stats().documents, time: new Date().toISOString() }); // 返回进程、数据库和真实能力配置信息。
     return; // 结束健康检查路由。
   } // 结束健康检查匹配。
   if (method === "GET" && pathname === "/api/bootstrap") { // 匹配页面初始化数据请求。
     store.assertRole(role); // 页面初始化也必须使用有效角色。
     const shipments = store.listShipments(role); // 查询当前角色被授权的运单。
-    sendSuccess(response, { roles: Object.entries(ROLES).map(([id, value]) => ({ id, ...value })), current_role: { id: role, ...ROLES[role] }, shipments, metrics: store.metrics(role), event_types: Object.entries(EVENT_LABELS).map(([id, label]) => ({ id, label })), system_available: store.systemAvailable(), agent_mode: modelConfigured() ? "model" : "rules", agent_mode_label: modelConfigured() ? "大模型增强模式" : "规则演示模式（未配置模型）", demo: true }); // 一次返回页面所需角色、运单、指标和事件字典。
+    sendSuccess(response, { roles: Object.entries(ROLES).map(([id, value]) => ({ id, ...value })), current_role: { id: role, ...ROLES[role] }, shipments, metrics: store.metrics(role), event_types: Object.entries(EVENT_LABELS).map(([id, label]) => ({ id, label })), system_available: store.systemAvailable(), agent_mode: modelConfigured() ? "model" : "rules", agent_mode_label: modelConfigured() ? "大模型已配置（待调用验证）" : "规则演示模式（未配置模型）", knowledge: knowledge.stats(), agent_capabilities: ["list_shipments", "get_shipment", "get_metrics", "draft_reply", "suggest_assignment", "search_knowledge"], demo: true }); // 一次返回页面所需角色、运单、指标、知识库和智能体能力。
     return; // 结束页面初始化路由。
   } // 结束页面初始化匹配。
+  if (method === "GET" && pathname === "/api/knowledge/search") { // 匹配可独立验证的知识检索请求。
+    store.assertRole(role); // 知识检索也要求有效演示角色，保持 API 权限行为一致。
+    const query = (url.searchParams.get("q") || "").trim(); // 读取并清理自然语言检索词。
+    if (!query) throw new BusinessError("VALIDATION_ERROR", "q 不能为空", 400); // 空检索不返回任意知识文档。
+    if (query.length > 200) throw new BusinessError("VALIDATION_ERROR", "检索词不能超过 200 字", 400); // 限制外部输入长度以控制检索开销。
+    sendSuccess(response, { query, matches: knowledge.search(query, 3), stats: knowledge.stats() }); // 返回透明得分、命中词元和原始证据引用。
+    return; // 结束知识检索路由。
+  } // 结束知识检索匹配。
   if (method === "POST" && pathname === "/api/system/tms") { // 匹配 TMS 中断与恢复模拟请求。
     const body = await readJson(request); // 读取角色和目标状态。
     if (typeof body.available !== "boolean") throw new BusinessError("VALIDATION_ERROR", "available 必须是布尔值"); // 防止字符串造成状态误判。
@@ -75,7 +84,7 @@ async function handleApi(request, response, url, store) { // 处理所有以 /ap
   } // 结束接口状态匹配。
   if (method === "POST" && pathname === "/api/agent/chat") { // 匹配任务型智能体对话请求。
     const body = await readJson(request); // 读取用户任务和当前演示角色。
-    sendSuccess(response, await runAgent(store, body)); // 执行意图识别、工具调用、合规检查和可选模型增强。
+    sendSuccess(response, await runAgent(store, body, knowledge)); // 执行意图识别、知识检索、工具调用、合规检查和可选模型增强。
     return; // 结束智能体对话路由。
   } // 结束智能体对话匹配。
   const match = pathname.match(/^\/api\/shipments\/([^/]+)(?:\/([a-z]+))?$/); // 匹配运单详情及其单一子资源路径。
@@ -119,10 +128,11 @@ async function handleApi(request, response, url, store) { // 处理所有以 /ap
 async function createApplication(options = {}) { // 创建可测试也可直接启动的 HTTP 应用。
   const dataDir = options.dataDir || process.env.DATA_DIR || path.join(process.cwd(), "data"); // 允许测试、容器和本地分别指定数据库目录。
   const store = await Store.create(dataDir); // 初始化 SQLite 数据库和演示数据。
+  const knowledge = options.knowledge || new KnowledgeBase(); // 允许测试注入小型知识库，生产默认加载项目内正式合成语料。
   const server = http.createServer(async (request, response) => { // 创建单进程 HTTP 服务。
     try { // 统一捕获路由、参数和业务异常。
       const url = new URL(request.url, "http://localhost"); // 使用固定基址解析请求路径，基址不参与业务授权。
-      if (url.pathname.startsWith("/api/")) await handleApi(request, response, url, store); // 将 API 请求交给业务路由。
+      if (url.pathname.startsWith("/api/")) await handleApi(request, response, url, store, knowledge); // 将 API 请求交给业务路由并共享只读知识库。
       else if (request.method === "GET") serveStatic(response, url.pathname); // 仅允许 GET 请求访问静态页面。
       else throw new BusinessError("METHOD_NOT_ALLOWED", "静态资源仅支持 GET", 405); // 拒绝静态路径上的写操作。
     } catch (error) { // 捕获所有未在路由内处理的异常。

@@ -89,6 +89,11 @@ h3 { margin-bottom: 12px; font-size: 16px; } /* 设置分区标题字号。 */
 .tool-list strong { color: var(--ink); font-size: 13px; } /* 强调工具名称。 */
 .tool-list span { margin-top: 3px; color: var(--muted); font-size: 11px; } /* 弱化工具说明文字。 */
 .note-box { padding: 13px 15px; color: #65532f; background: var(--gold-soft); border-left: 3px solid var(--gold); border-radius: 8px; font-size: 12px; } /* 定义用于口径与边界说明的提示框。 */
+.knowledge-stats { margin: 0 0 14px; padding: 10px 12px; color: var(--green-2); background: var(--mint); border-radius: 8px; font-size: 11px; font-weight: 700; } /* 展示本地知识库规模和真实检索方法。 */
+.execution-trace { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 10px; white-space: normal; } /* 将执行轨迹与正式答复视觉分隔。 */
+.execution-trace summary { color: var(--green-2); cursor: pointer; font-weight: 700; } /* 提供清晰的轨迹展开入口。 */
+.execution-trace ol { margin: 8px 0 0; padding-left: 18px; } /* 使用有序列表呈现实际执行顺序。 */
+.execution-trace li { margin-bottom: 4px; overflow-wrap: anywhere; } /* 防止长模型名或错误信息撑破消息气泡。 */
 .workspace-grid { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 20px; align-items: start; } /* 创建运单列表和详情双栏工作台。 */
 .shipment-panel { position: sticky; top: 96px; padding: 18px 12px 12px; } /* 固定运单列表面板以便长详情滚动时切换。 */
 .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; } /* 排列面板标题和数量徽标。 */

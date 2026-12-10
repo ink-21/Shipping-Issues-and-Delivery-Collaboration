@@ -92,7 +92,7 @@
             <!-- 一级标题表达智能体与人工协作关系。 -->
             <h1 id="assistant-title">把查单交给智能体，把决定留给人</h1>
             <!-- 描述列出智能体可执行的真实后端工具。 -->
-            <p>用自然语言调用运单查询、证据聚合、指标统计和回复草稿工具；不自动外发，不绕过接管。</p>
+            <p>用自然语言调用运单查询、证据聚合、指标统计和知识检索工具；每次运行展示证据与执行轨迹。</p>
           </div>
         </div>
         <!-- 智能体布局由对话面板和工具说明面板组成。 -->
@@ -131,6 +131,10 @@
               <button type="button" data-prompt="为 YC-DEMO-001 生成客户回复草稿">生成回复草稿</button>
               <!-- 快捷指标会触发到货与回执分离统计。 -->
               <button type="button" data-prompt="查看到货和回执指标">分离指标</button>
+              <!-- 快捷制度问题会触发本地知识检索和证据引用。 -->
+              <button type="button" data-prompt="GPS 弱网为什么必须人工接管？">知识库问答</button>
+              <!-- 快捷分派问题会检索分派字段硬要求。 -->
+              <button type="button" data-prompt="异常分派必须包含哪些字段？">分派规则</button>
             </div>
             <!-- 对话表单提交单轮物流任务而非开放闲聊。 -->
             <form id="agent-form" class="agent-input-form">
@@ -158,9 +162,13 @@
               <li><strong>回复草稿生成</strong><span>过期或风险数据直接停止建议。</span></li>
               <!-- 指标工具分别计算到货和回执。 -->
               <li><strong>分离指标统计</strong><span>不输出未固定口径的验收结论。</span></li>
+              <!-- 知识工具从本地合成访谈语料检索并返回证据编号。 -->
+              <li><strong>知识检索（RAG）</strong><span>答案关联 logistics-fXX 原始依据。</span></li>
             </ol>
+            <!-- 知识库统计由初始化接口动态展示。 -->
+            <div id="knowledge-stats" class="knowledge-stats">正在加载知识库…</div>
             <!-- 边界提示说明模型和规则模式都受同一组硬约束。 -->
-            <div class="note-box">无论是否接入大模型，权限、人工接管、签核与不外发规则都由后端强制执行。</div>
+            <div class="note-box">每次答复都可展开执行轨迹。模型故障会明确降级，权限、人工接管、签核与不外发规则始终由后端强制执行。</div>
           </aside>
         </div>
       </section>

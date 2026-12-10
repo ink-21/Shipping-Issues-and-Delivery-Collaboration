@@ -67,7 +67,8 @@ function renderSystem() { // 渲染 TMS 可用状态和智能体运行模式。
   byId("system-status").textContent = available ? "TMS 已连接" : "TMS 中断 · 只读快照"; // 明确区分在线与只读快照状态。
   byId("system-status").className = `status-pill ${available ? "online" : "offline"}`; // 使用绿色或红色状态徽标。
   byId("tms-toggle").textContent = available ? "模拟 TMS 中断" : "恢复 TMS 接口"; // 根据当前状态显示相反操作。
-  byId("agent-mode").textContent = state.bootstrap.agent_mode_label; // 如实展示大模型增强或规则演示模式。
+  byId("agent-mode").textContent = state.bootstrap.agent_mode_label; // 如实展示大模型已配置或规则演示模式。
+  byId("knowledge-stats").textContent = `${state.bootstrap.knowledge.documents} 篇知识文档 · ${state.bootstrap.knowledge.method} · ${state.bootstrap.agent_capabilities.length} 个后端工具`; // 展示真实知识规模和工具数量。
 } // 结束系统状态渲染函数。
 
 function renderMetrics() { // 渲染分离指标和统计口径说明。
@@ -186,7 +187,7 @@ async function loadAudits() { // 加载审计筛选器当前运单的审计记�
   } // 结束审计查询异常处理。
 } // 结束审计加载函数。
 
-function appendMessage(text, kind, citations = []) { // 向智能体消息列表追加安全文本消息。
+function appendMessage(text, kind, citations = [], trace = [], runId = "") { // 向智能体消息列表追加安全文本、证据引用和真实执行轨迹。
   const message = document.createElement("div"); // 创建消息容器。
   message.className = `message ${kind}`; // 设置用户、助手或错误消息样式。
   const paragraph = document.createElement("p"); // 创建消息文本段落。
@@ -195,9 +196,25 @@ function appendMessage(text, kind, citations = []) { // 向智能体消息列表
   if (citations.length) { // 有工具或运单引用时显示来源。
     const citation = document.createElement("span"); // 创建引用容器。
     citation.className = "message-citation"; // 应用引用文本样式。
-    citation.textContent = citations.map((item) => `${item.type === "tool" ? "工具" : "运单"}：${item.id}`).join(" · "); // 将结构化引用转为可读文本。
+    citation.textContent = citations.map((item) => item.type === "knowledge" ? `知识：${item.id}（${(item.evidence || []).join("、")}）` : `${item.type === "tool" ? "工具" : "运单"}：${item.id}`).join("\n"); // 区分工具、运单和知识证据，保留原始证据编号。
+    citation.title = citations.filter((item) => item.source).map((item) => `${item.id}：${item.source}`).join("\n"); // 鼠标悬停可核对知识来源文件。
     message.appendChild(citation); // 将引用加入消息。
   } // 结束引用渲染。
+  if (trace.length) { // 有执行轨迹时提供可展开的诊断信息。
+    const details = document.createElement("details"); // 使用原生折叠控件避免默认占用过多对话空间。
+    details.className = "execution-trace"; // 应用执行轨迹专用样式。
+    const summary = document.createElement("summary"); // 创建轨迹标题。
+    summary.textContent = `执行轨迹 · ${runId ? runId.slice(0, 8) : "本次运行"}`; // 显示运行编号短码以关联同一次任务。
+    details.appendChild(summary); // 将标题加入折叠控件。
+    const list = document.createElement("ol"); // 按实际执行顺序展示步骤。
+    for (const item of trace) { // 逐步写入后端返回的真实轨迹。
+      const entry = document.createElement("li"); // 创建单个步骤。
+      entry.textContent = `${item.step} · ${item.status} · ${item.detail}`; // 使用 textContent 防止模型错误详情注入 HTML。
+      list.appendChild(entry); // 将步骤加入轨迹列表。
+    } // 结束轨迹步骤遍历。
+    details.appendChild(list); // 将步骤列表加入折叠控件。
+    message.appendChild(details); // 将轨迹加入当前助手消息。
+  } // 结束执行轨迹渲染。
   byId("chat-messages").appendChild(message); // 将消息加入对话列表。
   byId("chat-messages").scrollTop = byId("chat-messages").scrollHeight; // 自动滚动到最新消息。
   return message; // 返回消息元素供加载状态移除。
@@ -214,7 +231,7 @@ async function submitAgentTask() { // 提交自然语言物流任务并展示工
   try { // 捕获权限、合规和模型调用错误。
     const result = await api("/api/agent/chat", { method: "POST", body: { message: text } }); // 调用任务型智能体后端。
     loading.remove(); // 移除等待状态消息。
-    appendMessage(result.answer, "assistant-message", result.citations); // 展示智能体答复和工具引用。
+    appendMessage(result.answer, "assistant-message", result.citations, result.trace, result.run_id); // 展示智能体答复、工具与知识引用以及执行轨迹。
     byId("agent-mode").textContent = result.mode_label; // 根据实际执行结果更新运行模式。
   } catch (error) { // 处理智能体任务失败。
     loading.remove(); // 移除等待状态消息。

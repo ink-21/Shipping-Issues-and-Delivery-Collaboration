@@ -8,6 +8,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 # 复制应用源码、静态页面与测试之外所需的运行文件。
 COPY src ./src
+# 复制带来源证据编号的本地检索知识库。
+COPY knowledge ./knowledge
 # 复制浏览器端静态资源。
 COPY public ./public
 # 声明容器对外提供服务的端口。

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "KB-FRESHNESS-001",
+    "title": "数据新鲜度与只读快照",
+    "content": "试点数据按每 5 分钟刷新。超过一个刷新周期的数据必须标注“待刷新”，历史快照不能伪装成当前状态；答复应同时保留数据更新时间与置信度。",
+    "source": "discovery-report.md#logistics-f30-f34",
+    "evidence": ["logistics-f30", "logistics-f31", "logistics-f34"],
+    "keywords": ["GPS", "5 分钟", "刷新", "待刷新", "快照", "更新时间", "置信度", "过期"]
+  },
+  {
+    "id": "KB-TAKEOVER-001",
+    "title": "人工接管红线",
+    "content": "赔付、危险品处置、紧急事故必须人工接管。GPS 弱网、客户改地址、签收回执延迟、依据缺失或关键系统不可用时，必须停止自动建议，并记录原因、接手人和人工确认时间。",
+    "source": "discovery-report.md#logistics-f41-f44",
+    "evidence": ["logistics-f41", "logistics-f44"],
+    "keywords": ["人工接管", "GPS 弱网", "弱网", "改地址", "回执延迟", "依据缺失", "赔付", "危险品", "紧急事故", "停止自动建议"]
+  },
+  {
+    "id": "KB-ASSIGNMENT-001",
+    "title": "异常分派硬要求",
+    "content": "异常分派必须写明处理人、截止时间和退回原因，不能只把状态改成“已转交”。下游反馈还要关联原业务编号和当时的资料版本，未确认前不承诺赔偿或处理结果。",
+    "source": "discovery-report.md#logistics-f25-f54",
+    "evidence": ["logistics-f25", "logistics-f54"],
+    "keywords": ["分派", "路由", "处理人", "截止时间", "退回原因", "已转交", "业务编号", "版本"]
+  },
+  {
+    "id": "KB-AUTH-001",
+    "title": "按运单最小授权",
+    "content": "司机定位和收件人电话属于受限数据，只能按运单授权查询。系统展示脱敏值，服务端对每个列表、详情和操作重新校验角色与运单授权，前端隐藏按钮不能替代后端鉴权。",
+    "source": "discovery-report.md#logistics-f40",
+    "evidence": ["logistics-f40"],
+    "keywords": ["权限", "授权", "角色", "定位", "电话", "脱敏", "最小授权", "运单"]
+  },
+  {
+    "id": "KB-AUDIT-001",
+    "title": "审计重建与资料留存",
+    "content": "审核日志须保留版本、建议内容、人工修正和签核人，使当次处理可以重建；不得记录口令或非必要个人信息。本轮合成试点评价记录暂留 90 天，到期由安全与合规主管确认删除或归档。",
+    "source": "discovery-report.md#logistics-f43-f45",
+    "evidence": ["logistics-f43", "logistics-f45"],
+    "keywords": ["审计", "日志", "版本", "建议", "人工修正", "签核人", "90 天", "留存", "归档"]
+  },
+  {
+    "id": "KB-RECOVERY-001",
+    "title": "接口中断与去重补齐",
+    "content": "TMS 接口失败时继续原人工流程，系统只提供带时间戳的只读快照。接口恢复后按业务事件编号去重补齐，不能重复创建同一待办，也不能在中断期间写入伪实时事件。",
+    "source": "discovery-report.md#logistics-f35",
+    "evidence": ["logistics-f35"],
+    "keywords": ["TMS", "接口", "中断", "恢复", "去重", "补齐", "业务事件编号", "待办"]
+  },
+  {
+    "id": "KB-METRICS-001",
+    "title": "到货回执分离与指标口径",
+    "content": "到货准时率与回执及时率必须分别计算，车辆到货不等于客户签收。15 分钟响应和不高于 10% 误报率只是目标值；分母、统计周期和排除规则未由业务负责人固定前，只采集和展示，不判定验收达标。",
+    "source": "discovery-report.md#logistics-f42-f55",
+    "evidence": ["logistics-f21", "logistics-f42", "logistics-f51", "logistics-f53", "logistics-f55"],
+    "keywords": ["指标", "口径", "到货", "回执", "签收", "15 分钟", "误报率", "验收", "分母", "统计周期"]
+  },
+  {
+    "id": "KB-PILOT-001",
+    "title": "试点范围与系统边界",
+    "content": "首期只覆盖一条干线的查单和异常响应，先历史回放再并行试点，保留原人工流程并可随时切回。系统不控制车辆路线、不自动结算或扣罚承运商、不自动向客户外发内容。",
+    "source": "discovery-report.md#logistics-f05-f52",
+    "evidence": ["logistics-f05", "logistics-f32", "logistics-f52"],
+    "keywords": ["试点", "边界", "一条干线", "历史回放", "并行", "人工流程", "车辆路线", "结算", "扣罚", "外发"]
+  }
+]
