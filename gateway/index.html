@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>正在唤醒服务 · 远川物流查单智能体</title>
+<meta name="description" content="Render 免费实例休眠后的唤醒等待页，服务就绪后自动进入远川物流查单智能体。">
+<style>
+  /* 与主应用保持同一套配色，避免唤醒页与业务页面割裂。 */
+  :root { --ink:#172522; --muted:#66736f; --paper:#f4f5f1; --panel:#ffffff; --line:#dfe5df; --green:#123c36; --green-2:#1d5a50; --mint:#dcebe4; --gold:#b7862e; --gold-soft:#f4ead5; --red:#a13e36; --shadow:0 12px 36px rgba(22,48,42,.07); }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { display:grid; margin:0; color:var(--ink); background:radial-gradient(1200px 600px at 50% -10%, #e9efe8 0%, var(--paper) 60%); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; font-size:14px; line-height:1.6; place-items:center; padding:24px; }
+  .topbar { position:fixed; top:0; left:0; right:0; display:flex; align-items:center; justify-content:space-between; min-height:64px; padding:10px 24px; color:#fff; background:var(--green); border-bottom:1px solid rgba(255,255,255,.12); }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .brand-mark { display:grid; width:36px; height:36px; color:var(--green); background:#d6c28c; border-radius:10px; font-size:18px; font-weight:800; place-items:center; }
+  .brand strong { display:block; font-size:15px; letter-spacing:1px; }
+  .brand span { display:block; color:rgba(255,255,255,.66); font-size:11px; }
+  .env { padding:4px 10px; color:#b9e2cd; background:rgba(130,204,164,.12); border-radius:999px; font-size:11px; font-weight:700; }
+  .card { width:min(560px, 100%); padding:40px 32px 32px; background:var(--panel); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); text-align:center; }
+  .radar { position:relative; width:88px; height:88px; margin:0 auto 24px; }
+  .radar i { position:absolute; inset:0; border:2px solid rgba(29,90,80,.28); border-radius:50%; animation:ripple 2.4s cubic-bezier(.22,.61,.36,1) infinite; }
+  .radar i:nth-child(2) { animation-delay:.8s; }
+  .radar i:nth-child(3) { animation-delay:1.6s; }
+  .radar .core { position:absolute; inset:30px; display:grid; color:#fff; background:var(--green); border-radius:50%; font-size:15px; font-weight:800; place-items:center; }
+  @keyframes ripple { 0% { opacity:.9; transform:scale(.55); } 70% { opacity:0; transform:scale(1); } 100% { opacity:0; transform:scale(1); } }
+  .eyebrow { display:block; color:var(--green-2); font-size:10px; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; }
+  h1 { margin:8px 0 10px; font-size:clamp(21px, 3vw, 26px); line-height:1.35; letter-spacing:-.3px; }
+  .desc { margin:0 auto 22px; max-width:42ch; color:var(--muted); font-size:13px; }
+  .track { position:relative; height:6px; overflow:hidden; background:var(--mint); border-radius:999px; }
+  .track::after { position:absolute; inset:0; width:38%; background:linear-gradient(90deg, var(--green-2), var(--gold)); border-radius:999px; content:""; animation:slide 1.6s ease-in-out infinite; }
+  @keyframes slide { 0% { transform:translateX(-100%); } 100% { transform:translateX(320%); } }
+  .stats { display:flex; justify-content:center; gap:28px; margin:20px 0 0; padding:0; list-style:none; }
+  .stats li { text-align:center; }
+  .stats b { display:block; font-size:19px; font-variant-numeric:tabular-nums; }
+  .stats span { color:var(--muted); font-size:11px; }
+  .status { display:inline-flex; align-items:center; gap:6px; margin-top:22px; padding:5px 12px; color:var(--green-2); background:var(--mint); border-radius:999px; font-size:12px; font-weight:700; }
+  .status::before { width:6px; height:6px; background:currentColor; border-radius:50%; content:""; animation:blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+  .status.ready { color:var(--green); background:#d8efe0; }
+  .status.slow { color:#7a5a1f; background:var(--gold-soft); }
+  .status.fail { color:var(--red); background:#f8e7e3; }
+  .actions { display:flex; justify-content:center; gap:10px; margin-top:24px; flex-wrap:wrap; }
+  .btn { display:inline-flex; align-items:center; min-height:40px; padding:0 18px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); font-size:13px; font-weight:700; text-decoration:none; transition:border-color .2s, box-shadow .2s; }
+  .btn:hover { border-color:var(--green-2); box-shadow:0 0 0 3px rgba(29,90,80,.1); }
+  .btn.primary { color:#fff; background:var(--green); border-color:var(--green); }
+  .btn[hidden] { display:none; }
+  .tips { margin:26px 0 0; padding:16px 18px; background:#f7f8f5; border:1px solid var(--line); border-radius:12px; text-align:left; }
+  .tips p { margin:0 0 6px; color:var(--muted); font-size:12px; }
+  .tips p:last-child { margin-bottom:0; }
+  @media (prefers-reduced-motion: reduce) { .radar i, .track::after, .status::before { animation:none; } }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">远</div>
+      <div><strong>远川物流</strong><span>查单与异常响应智能体</span></div>
+    </div>
+    <span class="env">免费实例 · 按需唤醒</span>
+  </header>
+
+  <main class="card">
+    <div class="radar" aria-hidden="true"><i></i><i></i><i></i><div class="core">AI</div></div>
+    <span class="eyebrow">Cold Start Gateway</span>
+    <h1 id="title">服务正在启动，请稍候</h1>
+    <p class="desc" id="desc">免费实例在长时间无人访问后会休眠。这里正在为你唤醒后端，通常需要 30–60 秒，就绪后会自动进入工作台，无需手动刷新。</p>
+
+    <div class="track" role="progressbar" aria-label="唤醒进度"></div>
+
+    <ul class="stats">
+      <li><b id="elapsed">0s</b><span>已等待</span></li>
+      <li><b id="attempts">1</b><span>探测次数</span></li>
+    </ul>
+
+    <div class="status" id="status">等待后端响应</div>
+
+    <div class="actions">
+      <button class="btn primary" id="retry" type="button" hidden>重新探测</button>
+      <a class="btn" id="direct" href="#" hidden>直接打开应用</a>
+    </div>
+
+    <div class="tips">
+      <p>唤醒期间显示空白或加载圆圈属于正常现象，页面没有卡死。</p>
+      <p>如果超过 2 分钟仍未就绪，可点击重新探测；实例会按需再次启动。</p>
+    </div>
+  </main>
+
+<script>
+  // 目标后端地址：免费 Render 实例，休眠后由本页负责唤醒并跳转。
+  var API = "https://shipping-issues-and-delivery.onrender.com";
+  var START = Date.now();
+  var attempts = 0;
+  var stopped = false;
+  var PROBE_TIMEOUT = 70000;   // 单次探测上限：冷启动期间连接会被挂起，需留足时间。
+  var GIVE_UP_AFTER = 150000;  // 超过该时长仍未响应时，转为手动重试。
+
+  var elElapsed = document.getElementById("elapsed");
+  var elAttempts = document.getElementById("attempts");
+  var elStatus = document.getElementById("status");
+  var elTitle = document.getElementById("title");
+  var elDesc = document.getElementById("desc");
+  var elRetry = document.getElementById("retry");
+  var elDirect = document.getElementById("direct");
+
+  elDirect.href = API + "/";
+
+  // 每秒刷新等待时长，让用户确认页面仍在工作。
+  setInterval(function () {
+    var s = Math.floor((Date.now() - START) / 1000);
+    elElapsed.textContent = s + "s";
+    if (s > 15 && !stopped) { elStatus.textContent = "实例正在冷启动，继续等待"; elStatus.className = "status slow"; }
+  }, 1000);
+
+  function ready(info) {
+    stopped = true;
+    elTitle.textContent = "服务已就绪";
+    var parts = [];
+    if (info && info.framework) { parts.push(info.framework); }
+    if (info && info.harness && info.harness.passed != null) { parts.push("Harness " + info.harness.passed + "/" + (info.harness.passed + info.harness.failed)); }
+    elDesc.textContent = parts.length ? "后端已启动（" + parts.join(" · ") + "），正在进入工作台…" : "后端已经启动，正在进入工作台…";
+    elStatus.textContent = "已就绪，正在跳转";
+    elStatus.className = "status ready";
+    setTimeout(function () { location.replace(API + "/"); }, 800);
+  }
+
+  // 用 fetch 读取健康接口：后端已放行只读跨域，可据此判断实例是否真正就绪。
+  function probe() {
+    if (stopped) return;
+    attempts++;
+    elAttempts.textContent = attempts;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, PROBE_TIMEOUT);
+
+    fetch(API + "/api/health?probe=" + Date.now(), { cache: "no-store", signal: controller.signal })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        clearTimeout(timer);
+        if (body && body.ok && body.data && body.data.status === "up") { ready(body.data); return; }
+        retryLater();
+      })
+      .catch(function () { clearTimeout(timer); retryLater(); });
+  }
+
+  function retryLater() {
+    if (stopped) return;
+    var s = Math.floor((Date.now() - START) / 1000);
+    if (s >= GIVE_UP_AFTER / 1000) {
+      stopped = true;
+      elTitle.textContent = "唤醒时间超出预期";
+      elDesc.textContent = "实例仍未响应，可能是平台正在重启。你可以重新探测，或直接打开应用稍后再试。";
+      elStatus.textContent = "暂未响应";
+      elStatus.className = "status fail";
+      elRetry.hidden = false;
+      elDirect.hidden = false;
+      return;
+    }
+    setTimeout(probe, 2000);
+  }
+
+  elRetry.addEventListener("click", function () {
+    START = Date.now();
+    stopped = false;
+    elRetry.hidden = true;
+    elDirect.hidden = true;
+    elTitle.textContent = "服务正在启动，请稍候";
+    elDesc.textContent = "正在重新唤醒后端，通常需要 30–60 秒，就绪后会自动进入工作台。";
+    elStatus.textContent = "等待后端响应";
+    elStatus.className = "status";
+    probe();
+  });
+
+  probe();
+</script>
+</body>
+</html>

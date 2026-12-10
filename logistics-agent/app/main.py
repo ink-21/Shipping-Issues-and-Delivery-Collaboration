@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -92,6 +93,8 @@ def create_app(data_dir=None):
     app = FastAPI(title="远川物流查单与异常响应智能体", version="2.0.0", description="FastAPI + SQLite + RAG + 三阶段 Harness 的合成业务 MVP")
     app.state.store = Store(data_dir or os.getenv("DATA_DIR") or str(ROOT / "data"))
     app.state.knowledge = KnowledgeBase()
+    # 放行只读跨域请求，供常驻唤醒页读取健康状态判断实例是否已就绪。
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "OPTIONS"], allow_headers=["*"])
 
     @app.middleware("http")
     async def enforce_api_contract(request: Request, call_next):
