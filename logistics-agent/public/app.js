@@ -1,5 +1,6 @@
-const state = { role: "dispatcher", bootstrap: null, current: null, toastTimer: null }; // 固定以现场调度员身份运行，并保存初始化数据、选中运单和消息计时器。
+const state = { role: "dispatcher", token: sessionStorage.getItem("yc_auth_token") || "", user: null, loginType: "user", bootstrap: null, current: null, toastTimer: null }; // 保存登录令牌、当前用户、登录入口和页面数据。
 const byId = (id) => document.getElementById(id); // 提供简短的 DOM 元素查询入口。
+const LOGIN_COPY = { user: { title: "普通用户登录", desc: "使用现场调度员账号登录，可查单、登记异常并生成回复草稿。", hint: "演示账号：user / user123", placeholder: "请输入普通用户账号" }, admin: { title: "管理员登录", desc: "使用管理员账号登录，可查看全部授权运单、指标与审计日志。", hint: "演示账号：admin / admin123", placeholder: "请输入管理员账号" } }; // 定义两个登录入口的标题、说明、演示账号和占位提示。
 
 function escapeHtml(value) { // 转义动态文本，防止异常描述或回复内容注入 HTML。
   return String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]); // 将特殊字符替换为安全 HTML 实体。
@@ -14,16 +15,23 @@ function toLocalInput(date) { // 将 Date 转换为 datetime-local 控件所需�
   return new Date(date.getTime() - offset).toISOString().slice(0, 16); // 输出不包含秒和时区的本地时间字符串。
 } // 结束日期输入格式转换函数。
 
-async function api(path, options = {}) { // 封装统一 API 请求、角色注入和错误处理。
+async function api(path, options = {}) { // 封装统一 API 请求、会话令牌注入和错误处理。
   const method = options.method || "GET"; // 缺省使用 GET 方法读取数据。
   const url = new URL(path, window.location.origin); // 基于当前站点构造同源 API 地址。
-  if (method === "GET") url.searchParams.set("role", state.role); // GET 请求通过查询参数传递演示角色。
-  const body = method === "GET" ? undefined : JSON.stringify({ ...options.body, role: state.role }); // 写请求统一注入当前演示角色。
-  const response = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body }); // 发送同源请求且不携带任何外部凭据。
+  const isAuthPath = path.startsWith("/api/auth/"); // 登录、会话恢复和退出接口不注入业务角色字段。
+  if (method === "GET" && !isAuthPath) url.searchParams.set("role", state.role); // 非鉴权 GET 请求继续携带当前角色以兼容后端参数校验。
+  const body = method === "GET" ? undefined : JSON.stringify(isAuthPath ? { ...options.body } : { ...options.body, role: state.role }); // 鉴权请求只发送自身字段，业务写请求才注入角色。
+  const headers = body ? { "Content-Type": "application/json" } : {}; // 有请求体时声明 JSON 内容类型。
+  if (state.token) headers.Authorization = `Bearer ${state.token}`; // 已登录时附加 Bearer 会话令牌。
+  const response = await fetch(url, { method, headers, body }); // 发送同源请求并携带会话令牌。
   const payload = await response.json(); // 解析后端统一响应结构。
   if (!payload.ok) { // 将业务错误转换为前端可识别异常。
     const error = new Error(payload.error.msg); // 使用后端用户提示创建错误。
     error.code = payload.error.code; // 保留稳定业务错误码用于界面诊断。
+    if (response.status === 401 && path !== "/api/auth/login") { // 会话缺失、过期或失效时回到登录页。
+      clearSession(); // 清除本地失效令牌与用户信息。
+      showLogin(error.message); // 显示登录页并提示重新登录。
+    } // 结束会话失效处理。
     throw error; // 交由具体交互逻辑展示。
   } // 结束业务错误处理。
   return payload.data; // 仅返回统一结构中的业务数据。
@@ -39,6 +47,97 @@ function showToast(message, isError = false) { // 显示短暂全局操作反馈
 function showError(error) { // 按统一格式展示业务错误码和说明。
   showToast(`${error.code || "REQUEST_FAILED"}：${error.message}`, true); // 将错误码与后端提示一起显示。
 } // 结束错误展示函数。
+
+function setLoginType(type) { // 切换管理员或普通用户登录入口。
+  state.loginType = type === "admin" ? "admin" : "user"; // 归一化入口类型并写入状态。
+  document.querySelectorAll(".login-tab").forEach((tab) => { // 遍历两个入口按钮更新选中态。
+    const active = tab.dataset.loginType === state.loginType; // 判断当前按钮是否属于选中入口。
+    tab.classList.toggle("active", active); // 切换按钮高亮样式。
+    tab.setAttribute("aria-selected", active ? "true" : "false"); // 同步无障碍选中状态。
+  }); // 结束入口按钮更新。
+  const copy = LOGIN_COPY[state.loginType]; // 读取当前入口对应文案。
+  byId("login-title").textContent = copy.title; // 更新表单标题。
+  byId("login-desc").textContent = copy.desc; // 更新表单说明。
+  byId("login-hint").textContent = copy.hint; // 更新演示账号提示。
+  byId("login-error").classList.add("hidden"); // 切换入口时清除上一条错误提示。
+  byId("login-username").placeholder = copy.placeholder; // 更新账号输入框占位提示。
+} // 结束登录入口切换函数。
+
+function showLoginError(message) { // 在登录表单内显示明确错误。
+  const box = byId("login-error"); // 获取登录错误提示容器。
+  box.textContent = message || ""; // 写入错误文案。
+  box.classList.toggle("hidden", !message); // 有错误时显示提示区域。
+} // 结束登录错误展示函数。
+
+function showLogin(message = "") { // 显示登录页并隐藏业务工作台。
+  byId("login-screen").classList.remove("hidden"); // 显示双入口登录页。
+  byId("app-root").classList.add("hidden"); // 隐藏业务工作台。
+  showLoginError(message); // 显示可选的会话提示信息。
+  byId("login-password").value = ""; // 清空密码框避免残留敏感输入。
+  setTimeout(() => byId("login-username").focus(), 0); // 登录页显示后将焦点移到账号输入框。
+} // 结束登录页展示函数。
+
+function clearSession() { // 清除本地登录令牌与用户状态。
+  state.token = ""; // 清空内存中的令牌。
+  state.user = null; // 清空内存中的用户信息。
+  state.role = "dispatcher"; // 恢复默认角色避免残留上一账号权限。
+  sessionStorage.removeItem("yc_auth_token"); // 清除浏览器会话存储中的令牌。
+} // 结束会话清理函数。
+
+function updateUserBadge() { // 在顶部栏展示当前登录身份和业务角色。
+  const user = state.user; // 读取当前登录用户信息。
+  if (!user) { byId("user-badge").textContent = ""; return; } // 未登录时不显示身份文本。
+  byId("user-badge").textContent = `${user.display_name} · ${user.role_title}（${user.role_name}）`; // 组合身份、岗位和姓名展示。
+  byId("user-badge").className = `user-badge${user.login_type === "admin" ? " admin" : ""}`; // 管理员使用独立视觉标记。
+} // 结束登录身份渲染函数。
+
+async function enterApp(user) { // 登录成功或会话恢复后进入业务工作台。
+  state.user = user; // 保存当前登录用户信息。
+  state.role = user.role; // 使用服务端绑定的业务角色。
+  updateUserBadge(); // 更新顶部栏登录身份。
+  byId("login-screen").classList.add("hidden"); // 隐藏登录页。
+  byId("app-root").classList.remove("hidden"); // 显示业务工作台。
+  showLoginError(""); // 清除登录页残留错误。
+  try { // 捕获初始化数据加载失败。
+    await loadBootstrap(); // 加载当前角色授权数据并选中首条运单。
+  } catch (error) { // 初始化失败时保留工作台并提示明确错误。
+    showError(error); // 显示可诊断的初始化错误。
+  } // 结束初始化加载异常处理。
+} // 结束进入工作台函数。
+
+async function submitLogin(event) { // 提交登录表单并调用后端账号校验接口。
+  event.preventDefault(); // 阻止表单默认提交刷新页面。
+  const username = byId("login-username").value.trim(); // 读取并去除账号首尾空白。
+  const password = byId("login-password").value; // 读取登录密码。
+  if (!username || !password) { showLoginError("请输入账号和密码"); return; } // 前端先拦截空账号或空密码。
+  byId("login-submit").disabled = true; // 请求期间禁用按钮避免重复提交。
+  byId("login-submit").textContent = "正在校验…"; // 显示真实校验等待状态。
+  try { // 捕获账号、密码、入口不匹配等错误。
+    const result = await api("/api/auth/login", { method: "POST", body: { username, password, login_type: state.loginType } }); // 调用后端登录接口校验账号密码和入口类型。
+    state.token = result.token; // 保存后端签发的会话令牌。
+    sessionStorage.setItem("yc_auth_token", result.token); // 将令牌写入当前浏览器会话存储。
+    byId("login-password").value = ""; // 登录成功后清空密码输入。
+    await enterApp(result.user); // 按服务端返回的用户身份进入工作台。
+  } catch (error) { // 处理账号密码错误或入口不匹配。
+    showLoginError(error.message); // 在登录表单内展示明确错误。
+  } finally { // 无论成功失败都恢复按钮状态。
+    byId("login-submit").disabled = false; // 重新启用登录按钮。
+    byId("login-submit").textContent = "登录"; // 恢复按钮默认文案。
+  } // 结束登录请求状态恢复。
+} // 结束登录提交函数。
+
+async function logout() { // 退出当前账号并回到登录页。
+  try { // 尽力通知后端注销令牌编号。
+    if (state.token) await api("/api/auth/logout", { method: "POST", body: {} }); // 调用后端注销接口使令牌失效。
+  } catch (_error) { // 忽略网络失败，本地仍执行退出清理。
+  } // 结束后端注销异常处理。
+  clearSession(); // 清除本地令牌与用户状态。
+  state.bootstrap = null; // 清空初始化数据避免下一个账号看到旧数据。
+  state.current = null; // 清空当前运单避免残留上一账号内容。
+  byId("chat-messages").querySelectorAll(".user-message").forEach((node) => node.remove()); // 清理上一账号输入的任务消息。
+  setLoginType("user"); // 退出后默认回到普通用户入口。
+  showLogin(""); // 显示登录页等待重新校验。
+} // 结束退出登录函数。
 
 function switchView(name) { // 切换智能体、工作台、指标和审计视图。
   if (name === "audits" && !["manager", "compliance"].includes(state.role)) { // 前端提前阻止无审计权限角色进入。
@@ -318,6 +417,9 @@ async function toggleSystem() { // 切换 TMS 中断和恢复以验证只读快�
 } // 结束 TMS 状态切换函数。
 
 function bindEvents() { // 集中绑定所有静态页面交互，避免重复绑定。
+  document.querySelectorAll(".login-tab").forEach((tab) => tab.addEventListener("click", () => setLoginType(tab.dataset.loginType))); // 绑定管理员和普通用户入口切换。
+  byId("login-form").addEventListener("submit", submitLogin); // 绑定登录表单账号校验提交。
+  byId("logout-button").addEventListener("click", logout); // 绑定退出登录操作。
   document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => switchView(item.dataset.view))); // 绑定主导航视图切换。
   document.querySelectorAll(".detail-tab").forEach((tab) => tab.addEventListener("click", () => switchDetailTab(tab.dataset.detailTab))); // 绑定详情标签切换。
   byId("shipment-search").addEventListener("input", renderShipmentList); // 输入搜索词时即时过滤运单。
@@ -335,13 +437,21 @@ function bindEvents() { // 集中绑定所有静态页面交互，避免重复�
   byId("agent-input").addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); byId("agent-form").requestSubmit(); } }); // 支持 Enter 发送、Shift+Enter 换行并兼容中文输入法。
 } // 结束事件绑定函数。
 
-async function init() { // 初始化页面事件和首屏智能体数据。
+async function init() { // 初始化页面事件、会话恢复和首屏数据。
   bindEvents(); // 先绑定静态控件交互。
-  try { // 捕获初始化和后端连接错误。
-    await loadBootstrap(); // 加载当前角色授权数据并选中首条运单。
-  } catch (error) { // 处理首屏加载失败。
-    showError(error); // 显示可诊断的初始化错误。
-  } // 结束初始化异常处理。
+  setLoginType("user"); // 初始化登录入口文案和默认选中态。
+  if (state.token) { // 浏览器会话中存在令牌时尝试恢复登录状态。
+    try { // 捕获令牌过期、注销或签名错误。
+      const user = await api("/api/auth/me"); // 向后端校验令牌并获取当前用户信息。
+      await enterApp(user); // 校验通过后直接进入工作台。
+      return; // 已完成会话恢复，结束初始化。
+    } catch (error) { // 令牌无效时清理会话并显示登录页。
+      clearSession(); // 清除失效令牌。
+      showLogin(error && error.message ? error.message : ""); // 显示登录页并保留失效原因提示。
+      return; // 已回到登录页，结束初始化。
+    } // 结束会话恢复异常处理。
+  } // 结束令牌恢复分支。
+  showLogin(""); // 没有有效会话时显示双入口登录页。
 } // 结束页面初始化函数。
 
 init(); // defer 脚本在 DOM 就绪后执行页面初始化。

@@ -18,7 +18,57 @@
 </head>
 <!-- 定义应用页面主体。 -->
 <body>
-  <!-- 顶部栏承载品牌、角色切换和接口状态。 -->
+  <!-- 登录页在会话校验通过前阻止访问业务工作台。 -->
+  <section id="login-screen" class="login-screen" aria-labelledby="login-title">
+    <!-- 登录卡片承载品牌、双入口切换和账号校验表单。 -->
+    <div class="login-card">
+      <!-- 登录页品牌区保持与工作台一致的视觉识别。 -->
+      <div class="login-brand">
+        <!-- 使用文字徽标避免依赖外部图片。 -->
+        <div class="brand-mark" aria-hidden="true">远</div>
+        <!-- 展示系统名称和登录说明。 -->
+        <div>
+          <!-- 主标题明确企业名称。 -->
+          <strong>远川物流</strong>
+          <!-- 副标题说明系统用途。 -->
+          <span>查单与异常响应智能体 · 登录入口</span>
+        </div>
+      </div>
+      <!-- 两个入口按钮分别对应普通用户和管理员账号校验。 -->
+      <div class="login-tabs" role="tablist" aria-label="登录入口">
+        <!-- 普通用户入口默认激活。 -->
+        <button id="login-tab-user" class="login-tab active" data-login-type="user" type="button" role="tab" aria-selected="true">普通用户登录</button>
+        <!-- 管理员入口提供审计与全量查看视角。 -->
+        <button id="login-tab-admin" class="login-tab" data-login-type="admin" type="button" role="tab" aria-selected="false">管理员登录</button>
+      </div>
+      <!-- 登录表单由后端接口校验账号、密码和入口类型。 -->
+      <form id="login-form" class="login-form" autocomplete="on">
+        <!-- 标题和说明随入口切换更新。 -->
+        <h1 id="login-title">普通用户登录</h1>
+        <!-- 描述当前入口对应的业务身份。 -->
+        <p id="login-desc" class="login-desc">使用现场调度员账号登录，可查单、登记异常并生成回复草稿。</p>
+        <!-- 账号输入框标签。 -->
+        <label for="login-username">账号</label>
+        <!-- 账号输入框限制最大长度并支持浏览器自动填充。 -->
+        <input id="login-username" name="username" type="text" maxlength="64" autocomplete="username" required>
+        <!-- 密码输入框标签。 -->
+        <label for="login-password">密码</label>
+        <!-- 密码输入框隐藏输入内容并支持浏览器自动填充。 -->
+        <input id="login-password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+        <!-- 登录失败时显示后端返回的明确错误。 -->
+        <p id="login-error" class="login-error hidden" role="alert"></p>
+        <!-- 提交按钮触发账号校验并签发会话令牌。 -->
+        <button id="login-submit" class="button primary login-submit" type="submit">登录</button>
+        <!-- 演示账号提示帮助测试人员快速体验两个入口。 -->
+        <p id="login-hint" class="login-hint">演示账号：user / user123</p>
+      </form>
+      <!-- 登录边界说明提醒这是演示账号体系。 -->
+      <p class="login-footnote">登录状态仅保存在当前浏览器会话，退出或过期后需重新验证。</p>
+    </div>
+  </section>
+  <!-- 应用主体在登录成功后显示，未登录时保持隐藏。 -->
+  <div id="app-root" class="hidden">
+  <!-- 顶部栏承载品牌、当前登录身份和接口状态。 -->
   <header class="topbar">
     <!-- 品牌区展示系统名称与试点边界。 -->
     <div class="brand">
@@ -32,10 +82,14 @@
         <span>查单与异常响应智能体</span>
       </div>
     </div>
-    <!-- 顶部操作区展示接口状态。 -->
+    <!-- 顶部操作区展示登录身份、退出入口和接口状态。 -->
     <div class="topbar-actions">
       <!-- 接口状态徽标由后端实时状态驱动。 -->
       <span id="system-status" class="status-pill neutral">正在连接</span>
+      <!-- 登录后显示当前账号和业务角色。 -->
+      <span id="user-badge" class="user-badge"></span>
+      <!-- 退出按钮清除本地令牌并回到登录页。 -->
+      <button id="logout-button" class="button ghost-light" type="button">退出登录</button>
     </div>
   </header>
   <!-- 应用主体采用侧边导航与内容区双栏布局。 -->
@@ -513,6 +567,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <!-- 页脚说明合成数据与人工流程边界。 -->
   <footer class="footer">远川物流合成试点演示 · 原人工流程保留并可随时切回 · 建议未确认不生效</footer>
+  <!-- 结束应用主体容器。 -->
+  </div>
   <!-- 加载浏览器交互逻辑，defer 确保 DOM 就绪后执行。 -->
   <script src="/app.js" defer></script>
 <!-- 结束页面主体。 -->
