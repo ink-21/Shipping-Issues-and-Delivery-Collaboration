@@ -7,6 +7,7 @@ import urllib.request
 from datetime import datetime
 from uuid import uuid4
 
+from .skills import suggest_assignment
 from .knowledge import KnowledgeBase
 from .store import ROLES, BusinessError
 
@@ -151,6 +152,7 @@ def run_agent(store, body, knowledge=DEFAULT_KNOWLEDGE):
     answer = ""
     requires_confirmation = False
     can_enhance = True
+    assignment = None
 
     if intent == "knowledge":
         tool_name = "search_knowledge"
@@ -183,13 +185,17 @@ def run_agent(store, body, knowledge=DEFAULT_KNOWLEDGE):
         answer = shipment_answer(tool_result)
         if intent == "assignment":
             tool_name = "suggest_assignment"
-            if tool_result.get("read_only") or tool_result.get("is_stale") or tool_result.get("manual_takeover_reason"):
-                answer += "\n当前不满足自动分派建议条件，请先人工核对并完成接管；系统未创建任何待办。"
-            else:
-                latest = tool_result["events"][0]
-                tool_result = {"shipment": tool_result, "suggestion": {"event_id": latest["id"], "assignee": "叶书", "due_at": "请在页面中选择明确截止时间", "return_reason": "无", "status": "待人工确认"}}
-                answer += f"\n分派建议：关联事件 {latest['id']}，建议处理人叶书，退回原因“无”；请在“回复与分派”中填写截止时间并人工确认。"
+            can_enhance = False
+            assignment, reason = suggest_assignment(tool_result, role)
+            if assignment:
                 requires_confirmation = True
+                answer += (
+                    f"\n分派建议：事件 {assignment['event_id']}，处理人 {assignment['assignee']}，"
+                    f"截止 {format_time(assignment['due_at'])}（服务器时间）。"
+                    f"{assignment['suggestion']}请核对后人工确认。"
+                )
+            else:
+                answer += f"\n{reason}未创建待办。"
 
     trace.append({"step": "tool_executed", "status": "completed", "detail": tool_name})
     citations = [{"type": "tool", "id": tool_name}]
@@ -217,6 +223,8 @@ def run_agent(store, body, knowledge=DEFAULT_KNOWLEDGE):
         "model_status": model_status,
         "model_name": os.getenv("MODEL_NAME") if model_status == "used" else None,
         "intent": intent,
+        "skill": tool_name,
+        "assignment": assignment,
         "answer": answer,
         "citations": citations,
         "trace": trace,

@@ -497,7 +497,7 @@ class Store:
             return_reason = _require_text(body.get("return_reason"), "退回原因")
             suggestion = _require_text(body.get("suggestion") or "人工确认异常分派", "分派建议")
             try:
-                _parse_datetime(due_at)
+                deadline = _parse_datetime(due_at)
             except ValueError:
                 _fail("VALIDATION_ERROR", "截止时间格式无效")
             if not self._system_available(conn):
@@ -506,6 +506,12 @@ class Store:
             event = next((item for item in shipment["events"] if item["id"] == event_id), None)
             if event is None:
                 _fail("NOT_FOUND", "关联异常事件不存在", 404)
+            if event["event_type"] in ("PLAN", "LOCATION", "ARRIVED", "RECEIPT"):
+                _fail("VALIDATION_ERROR", "只能分派异常事件")
+            if deadline <= datetime.now(timezone.utc):
+                _fail("VALIDATION_ERROR", "截止时间必须晚于当前时间")
+            if any(item["event_id"] == event_id for item in shipment["assignments"]):
+                _fail("ALREADY_ASSIGNED", "该异常已有确认记录，请刷新查看", 409)
             reason = self.manual_reason(shipment, event)
             if reason and not shipment["manual_takeover_at"]:
                 _fail("COMPLIANCE_BLOCKED", "请先完成人工接管再确认分派", 409)
