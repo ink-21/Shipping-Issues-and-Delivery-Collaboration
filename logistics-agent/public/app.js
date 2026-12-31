@@ -217,7 +217,9 @@ function renderDetail() { // 渲染选中运单的完整证据、风险与人工
   banner.textContent = shipment.manual_takeover_reason ? `${shipment.manual_takeover_reason}。接手人：${shipment.manual_takeover_assignee || "待确认"}；确认时间：${formatTime(shipment.manual_takeover_at)}。` : ""; // 显示完整接管原因、接手人和时间。
   const riskTypes = ["GPS_WEAK", "ADDRESS_CHANGE", "RECEIPT_DELAY", "COMPENSATION", "DANGEROUS_GOODS", "EMERGENCY", "MISSING_EVIDENCE"]; // 定义需要在时间线上突出显示的风险事件。
   byId("timeline").innerHTML = shipment.events.map((event) => `<article class="timeline-item${riskTypes.includes(event.event_type) || !event.evidence_complete ? " risk" : ""}"><div class="timeline-top"><strong>${escapeHtml(shipment.event_labels[event.event_type] || event.event_type)}</strong><time>${escapeHtml(formatTime(event.occurred_at))}</time></div><p>${escapeHtml(event.description)}</p><span class="event-evidence">来源：${escapeHtml(event.source)} · V${event.version} · 置信度 ${Math.round(event.confidence * 100)}% · ${event.evidence_complete ? "依据完整" : "依据缺失"} · 事件号 ${escapeHtml(event.id)}</span></article>`).join(""); // 渲染带来源、版本和证据完整性的时间线。
-  const eventOptions = shipment.events.filter((event) => !["PLAN", "LOCATION", "ARRIVED", "RECEIPT"].includes(event.event_type)); // 分派只能关联异常而不是基础计划或轨迹。
+  byId("assignment-form").reset();
+  const assigned = new Set(shipment.assignments.map(item => item.event_id));
+  const eventOptions = shipment.events.filter((event) => !assigned.has(event.id) && !["PLAN", "LOCATION", "ARRIVED", "RECEIPT"].includes(event.event_type)); // 分派只能关联异常而不是基础计划或轨迹。
   byId("assignment-event").innerHTML = eventOptions.map((event) => `<option value="${escapeHtml(event.id)}">${escapeHtml(shipment.event_labels[event.event_type])} · ${escapeHtml(event.id)}</option>`).join(""); // 填充可关联异常事件。
   byId("assignment-due").value = toLocalInput(new Date(Date.now() + 60 * 60 * 1000)); // 默认建议一小时后作为人工可修改的截止时间。
   byId("takeover-reason").value = shipment.manual_takeover_reason || ""; // 将已有风险原因作为人工接管默认值。
@@ -319,6 +321,42 @@ function appendMessage(text, kind, citations = [], trace = [], runId = "") { // 
   return message; // 返回消息元素供加载状态移除。
 } // 结束消息追加函数。
 
+function addAssignmentButton(message, proposal) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "button primary";
+  button.textContent = "带入工作台核对";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const shipment = await api("/api/shipments/" + encodeURIComponent(proposal.shipment_id));
+      if (shipment.read_only || shipment.is_stale || shipment.manual_takeover_reason ||
+          shipment.assignments.some(item => item.event_id === proposal.event_id) ||
+          !shipment.events.some(item => item.id === proposal.event_id) ||
+          Date.parse(proposal.due_at) <= Date.now()) {
+        showToast("建议已失效，请刷新运单并重新核对异常。", true);
+        return;
+      }
+      state.current = shipment;
+      renderDetail();
+      byId("assignment-event").value = proposal.event_id;
+      byId("assignment-assignee").value = proposal.assignee;
+      byId("assignment-due").value = toLocalInput(new Date(proposal.due_at));
+      byId("assignment-return").value = proposal.return_reason;
+      byId("assignment-suggestion").value = proposal.suggestion;
+      switchView("workspace");
+      switchDetailTab("collaboration");
+      byId("assignment-assignee").focus();
+    } catch (error) {
+      showError(error);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  message.appendChild(button);
+  byId("chat-messages").scrollTop = byId("chat-messages").scrollHeight;
+}
+
 async function submitAgentTask() { // 提交自然语言物流任务并展示工具型智能体答复。
   const input = byId("agent-input"); // 获取任务输入框。
   const text = input.value.trim(); // 去除任务文本首尾空格。
@@ -330,7 +368,8 @@ async function submitAgentTask() { // 提交自然语言物流任务并展示工
   try { // 捕获权限、合规和模型调用错误。
     const result = await api("/api/agent/chat", { method: "POST", body: { message: text } }); // 调用任务型智能体后端。
     loading.remove(); // 移除等待状态消息。
-    appendMessage(result.answer, "assistant-message", result.citations, result.trace, result.run_id); // 展示智能体答复、工具与知识引用以及执行轨迹。
+    const reply = appendMessage(result.answer, "assistant-message", result.citations, result.trace, result.run_id); // 展示智能体答复、工具与知识引用以及执行轨迹。
+    if (result.assignment) addAssignmentButton(reply, result.assignment);
     byId("agent-mode").textContent = result.mode_label; // 根据实际执行结果更新运行模式。
   } catch (error) { // 处理智能体任务失败。
     loading.remove(); // 移除等待状态消息。
